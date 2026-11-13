@@ -7,4 +7,3 @@ package datatransfer.model;
  * @author Mehmet KARACAN
  */
 public enum KeyKind { PRIMARY_KEY, UNIQUE }
-

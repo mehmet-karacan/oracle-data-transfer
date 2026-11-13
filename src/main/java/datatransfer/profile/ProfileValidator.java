@@ -186,4 +186,3 @@ public final class ProfileValidator {
     private boolean validId(TableId id) { return id != null && validIdentifier(id.owner()) && validIdentifier(id.name()); }
     private void add(List<ValidationIssue> issues, String code, String path, String message) { issues.add(new ValidationIssue(code, path, message)); }
 }
-

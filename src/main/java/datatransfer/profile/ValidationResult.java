@@ -12,4 +12,3 @@ public record ValidationResult(List<ValidationIssue> issues) {
     /** Doğrulama sorunu bulunmadığında true döndürür. */
     public boolean valid() { return issues.isEmpty(); }
 }
-

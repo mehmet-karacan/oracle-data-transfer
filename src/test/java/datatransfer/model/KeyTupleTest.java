@@ -30,4 +30,3 @@ class KeyTupleTest {
         assertThrows(IllegalArgumentException.class, () -> new OracleValue(OracleType.NUMBER, "1e100000000"));
     }
 }
-

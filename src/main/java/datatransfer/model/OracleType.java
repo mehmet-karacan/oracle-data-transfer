@@ -7,4 +7,3 @@ package datatransfer.model;
  * @author Mehmet KARACAN
  */
 public enum OracleType { NUMBER, VARCHAR2, NVARCHAR2, CHAR, NCHAR, DATE, TIMESTAMP, TIMESTAMP_WITH_TIME_ZONE, RAW, CLOB, NCLOB, BLOB }
-

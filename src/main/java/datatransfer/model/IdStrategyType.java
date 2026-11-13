@@ -7,4 +7,3 @@ package datatransfer.model;
  * @author Mehmet KARACAN
  */
 public enum IdStrategyType { PRESERVE, SEQUENCE, IDENTITY_OR_TRIGGER, COMPOSITE }
-

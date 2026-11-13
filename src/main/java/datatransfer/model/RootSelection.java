@@ -13,4 +13,3 @@ public record RootSelection(TableId table, List<FilterPredicate> filters, List<L
         relationPaths = relationPaths == null ? List.of() : relationPaths.stream().map(List::copyOf).toList();
     }
 }
-

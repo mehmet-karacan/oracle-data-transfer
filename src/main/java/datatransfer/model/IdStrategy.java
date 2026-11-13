@@ -7,4 +7,3 @@ package datatransfer.model;
  * @author Mehmet KARACAN
  */
 public record IdStrategy(IdStrategyType type, TableId sequence) {}
-

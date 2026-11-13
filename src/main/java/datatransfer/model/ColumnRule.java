@@ -7,4 +7,3 @@ package datatransfer.model;
  * @author Mehmet KARACAN
  */
 public record ColumnRule(String name, OracleType type, boolean nullable, boolean included, boolean masked, boolean unique) {}
-

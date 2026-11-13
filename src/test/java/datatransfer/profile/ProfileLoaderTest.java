@@ -69,4 +69,3 @@ class ProfileLoaderTest {
         assertThrows(ProfileFormatException.class, () -> loader.read(file));
     }
 }
-

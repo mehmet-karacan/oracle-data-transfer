@@ -11,4 +11,3 @@ public final class ProfileFormatException extends IllegalArgumentException {
     /** Yalnız hassas veri içermeyen doğrulama mesajını taşır. */
     public ProfileFormatException(String message) { super(message); }
 }
-

@@ -19,4 +19,3 @@ public record KeyTuple(List<String> columns, List<OracleValue> values) {
         values = List.copyOf(values);
     }
 }
-

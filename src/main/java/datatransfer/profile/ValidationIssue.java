@@ -7,4 +7,3 @@ package datatransfer.profile;
  * @author Mehmet KARACAN
  */
 public record ValidationIssue(String code, String path, String message) {}
-

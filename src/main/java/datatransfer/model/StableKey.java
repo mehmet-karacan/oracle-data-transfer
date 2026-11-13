@@ -10,4 +10,3 @@ import java.util.List;
 public record StableKey(KeyKind kind, List<String> columns) {
     public StableKey { columns = columns == null ? List.of() : List.copyOf(columns); }
 }
-

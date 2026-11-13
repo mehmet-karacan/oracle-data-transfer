@@ -15,4 +15,3 @@ public record Profile(int profileVersion, String name, List<TableProfile> tables
         limits = limits == null ? TransferLimits.defaults() : limits;
     }
 }
-

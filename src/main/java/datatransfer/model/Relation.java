@@ -13,4 +13,3 @@ public record Relation(String name, TableId from, List<String> fromColumns, Tabl
         toColumns = toColumns == null ? List.of() : List.copyOf(toColumns);
     }
 }
-

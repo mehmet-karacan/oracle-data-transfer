@@ -12,4 +12,3 @@ public record TransferLimits(long maxRows, long maxUncompressedBytes, int maxRow
         return new TransferLimits(100_000, 1_073_741_824L, 1_048_576, 67_108_864, 4_194_304);
     }
 }
-

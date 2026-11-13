@@ -111,4 +111,3 @@ class ProfileValidatorTest {
         rejects(node, "MISSING_SEQUENCE");
     }
 }
-

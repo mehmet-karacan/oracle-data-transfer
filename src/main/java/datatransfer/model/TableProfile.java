@@ -13,4 +13,3 @@ public record TableProfile(TableId table, TableId target, StableKey key, List<Co
         matchColumns = matchColumns == null ? List.of() : List.copyOf(matchColumns);
     }
 }
-

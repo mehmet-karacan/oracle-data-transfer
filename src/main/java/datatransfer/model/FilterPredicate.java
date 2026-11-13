@@ -10,4 +10,3 @@ import java.util.List;
 public record FilterPredicate(String column, FilterOperator operator, List<OracleValue> values) {
     public FilterPredicate { values = values == null ? List.of() : List.copyOf(values); }
 }
-

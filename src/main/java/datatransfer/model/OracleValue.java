@@ -49,4 +49,3 @@ public record OracleValue(OracleType type, String value) {
         return value.toUpperCase(Locale.ROOT);
     }
 }
-

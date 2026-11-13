@@ -266,4 +266,3 @@ Plan yazılırken birim testi veya veritabanı testi çalıştırılmamıştır.
 Bağımsız tasarım incelemesindeki nullable unique anahtar, anahtar maskelemesi, READY_TO_COMMIT çökme penceresi, LOB ile RETURNING, SQL*Plus SP2 hatası ve çözülmemiş journal temizliği bulguları tasarıma ve ilgili görev testlerine işlenmiştir. Belge bağlantıları, 11 görev ve 55 kontrol adımı yapısal olarak kontrol edilmiştir. Bu kontrol gerçek uygulama kabulünün yerine geçmez.
 
 Uygulamaya geçişte önce gerçek Oracle/RU ve istemci sürümleri, örnek tablo DDL'leri, ID üretimi, trigger politikaları, izinli iş anahtarları ve operatör erişim koşulları alınır. Tasarım önerileri onaylandıktan sonra seçilen depoda görev sırasıyla geliştirme yapılır. Bu planın teslimi kaynak kod geliştirme, ortam kurulumu veya veri taşıma yetkisi olarak yorumlanmaz.
-

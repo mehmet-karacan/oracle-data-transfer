@@ -7,4 +7,3 @@ package datatransfer.model;
  * @author Mehmet KARACAN
  */
 public enum RelationDirection { CHILD_TO_PARENT, PARENT_TO_CHILD }
-
