@@ -73,6 +73,29 @@ public final class OracleTestFixture implements AutoCloseable {
     /** Yalnız testin denetlediği fixture SQL'ini çalıştırır. Ürün akışında kullanılmaz. */
     public void execute(String sql) throws SQLException { try (var statement = connection.createStatement()) { statement.execute(sql); } }
 
+    /**
+     * Yeni fixture tablosunun DDL sonrası flashback görünürlüğünü en fazla 20 saniye bekler.
+     * Ürün SCN'si henüz alınmamıştır. Yalnız ORA-01466 için hazırlık sorgusunu tekrarlar.
+     */
+    public void awaitFlashbackReady(String suffix) throws SQLException,InterruptedException {
+        long deadline=System.nanoTime()+java.time.Duration.ofSeconds(20).toNanos();
+        while(true) {
+            long scn;
+            try(var statement=connection.prepareStatement("SELECT DBMS_FLASHBACK.GET_SYSTEM_CHANGE_NUMBER FROM DUAL");var rows=statement.executeQuery()) {
+                if(!rows.next())throw new SQLException("Fixture SCN bilgisi yok.");
+                scn=rows.getLong(1);
+            }
+            try(var statement=connection.prepareStatement("SELECT COUNT(*) FROM "+qualified(table(suffix))+" AS OF SCN ?")) {
+                statement.setLong(1,scn);statement.setQueryTimeout(5);
+                try(var rows=statement.executeQuery()) { if(rows.next())return; }
+            } catch(SQLException error) {
+                if(error.getErrorCode()!=1466||System.nanoTime()>=deadline)
+                    throw new SQLException("Fixture flashback hazırlığı başarısız. Oracle kodu: "+error.getErrorCode());
+            }
+            Thread.sleep(250);
+        }
+    }
+
     /** Aynı kaynak ve hedef adıyla anahtarı koruyan bir test tablo profili kurar. */
     public TableProfile profileTable(String suffix, List<String> keys, List<ColumnRule> columns) {
         return new TableProfile(table(suffix), table(suffix), new StableKey(KeyKind.PRIMARY_KEY, keys), columns, List.of(), new IdStrategy(IdStrategyType.PRESERVE, null));

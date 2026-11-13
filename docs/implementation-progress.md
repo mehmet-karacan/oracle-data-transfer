@@ -8,8 +8,8 @@ Kullanıcının bütün ürünü tamamlama talebi bu listeden izlenir. Her tamam
 | Madde | Kapsam | Durum | Kanıt |
 | --- | --- | --- | --- |
 | 1 | Proje ve profil temeli | Tamamlandı | 5b06f9b, 36 birim testi ve 1 Oracle smoke testi |
-| 2 | Oracle metadata ve canlı profil doğrulaması | Tamamlandı | Java 21 ile -Poracle-it clean verify, 39 birim ve 20 canlı Oracle testi geçti |
-| 3 | Tutarlı seçili kayıt ve ilişki toplama | Bekliyor | |
+| 2 | Oracle metadata ve canlı profil doğrulaması | Tamamlandı | db7f842 commit ve push, Java 21 ile -Poracle-it clean verify, 39 birim ve 20 canlı Oracle testi geçti |
+| 3 | Tutarlı seçili kayıt ve ilişki toplama | Tamamlandı | Java 21 ile -Poracle-it clean verify, 39 birim ve 41 canlı Oracle testi geçti |
 | 4 | Kayıpsız veri tipleri ve maskeleme | Bekliyor | |
 | 5 | İmzalı ve şifreli paket | Bekliyor | |
 | 6 | Hedef karşılaştırması ve çakışma raporu | Bekliyor | |
@@ -34,3 +34,9 @@ Referanslar: [Tasarım](design/oracle-secili-veri-aktarimi-tasarim.md) ve [Geli�
 2026-11-14 tarihinde Oracle 19c test servisinde tablo, kolon, birleşik PK ve FK, unique referansı, identity, trigger, sequence ve tırnaklı kolon keşfi doğrulandı. Olmayan nesne, hatalı profil, eksik metadata, sahte FK, yanlış anahtar sırası, desteklenmeyen tip ve korunması gereken kolonun profilden çıkarılması reddedildi. Koşumda başarısız veya atlanan test yoktur.
 
 Testler Java fixture kullanır. Rastgele isimler ve yalnız başarıyla oluşturulan nesneleri temizleme kaydı, sabit SQL fixture yerine seçildi. Ürün metadata sorguları gerçek bağlantı üzerinde SELECT dışında sorgu gönderilemeyecek test sarmalayıcısıyla da çalıştı. Ayrı CREATE yetkisi olmayan gerçek hesap ve canlı TCPS uç noktası doğrulaması henüz yoktur. Bunlar son kabul matrisinde açıkça izlenecek, mevcut kanıt bu sonuçları sağlıyor gibi sunulmayacaktır.
+
+## Seçim maddesi kanıtı
+
+2026-11-14 tarihinde tek SCN okuyucusu ve izinli yol yürütücüsü gerçek Oracle üzerinde doğrulandı. İki sipariş seçildiğinde ortak müşteri ve ürün tekilleştirildi, üçüncü sipariş alınmadı. Farklı başlangıçların ilişki izinleri ayrıldı. Dolaşım arasında güncellenen parent eski SCN üzerinden okundu. Birleşik PK, unique referansı, kısmi NULL FK, tırnaklı tablo ve kolon, ulusal karakter filtresi ve nanosaniyeli timestamp anahtarı doğrulandı.
+
+Kayıt veya anahtar projeksiyonu boyut sınırında sonuç kesilerek başarılı gösterilmez. Eksik mantıksal parent ve değişmiş metadata seçimi durdurur. UNDO yetersizliği için JDBC sınırında ORA-01555 enjekte edildi, gerçek veritabanının UNDO alanı tüketilmedi. Geçersiz DDL görüntüsü gerçek test tablosunda sınandı. Kodlayıcı ve LOB aşaması henüz tamamlanmadığından tam payload boyut kabulü bu maddeye ait değildir. Ayrıntılar [seçim rehberindedir](selection.md).

@@ -343,6 +343,9 @@
           "maxItems": 128,
           "uniqueItems": true
         },
+        "kind": {
+          "enum": ["FOREIGN_KEY", "LOGICAL"]
+        },
         "direction": {
           "enum": [
             "CHILD_TO_PARENT",

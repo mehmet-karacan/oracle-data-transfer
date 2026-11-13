@@ -68,6 +68,13 @@ public final class OracleCapabilities {
             var child=snapshot.tables().get(childId);
             var childColumns=toParent?relation.fromColumns():relation.toColumns();
             var parentColumns=toParent?relation.toColumns():relation.fromColumns();
+            if(relation.kind()==RelationKind.LOGICAL){
+                var parent=snapshot.tables().get(parentId);
+                if(parent==null||!isKey(parent,parentColumns,null))
+                    add(issues,"LOGICAL_PARENT_KEY_REQUIRED","$.relations["+i+"]","Açık iş ilişkisi etkin ve doğrulanmış bir parent anahtarına bağlanmalıdır.");
+                if(parent!=null)checkNotNull(parent,parentColumns,"$.relations["+i+"]",issues);
+                continue;
+            }
             boolean found=child!=null&&child.constraints().stream().anyMatch(c->c.type().equals("R")&&c.enabled()&&c.validated()
                 &&c.columns().equals(childColumns)&&Objects.equals(c.referencedTable(),parentId)&&c.referencedColumns().equals(parentColumns));
             if(!found)add(issues,"RELATION_MISMATCH","$.relations["+i+"]","İlişki gerçek, etkin ve doğrulanmış FK ile uyuşmuyor.");

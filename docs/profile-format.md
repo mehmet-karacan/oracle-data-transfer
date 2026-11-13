@@ -24,6 +24,8 @@ Anahtar, eşleştirme, unique ve ilişki kolonları dışlanamaz veya maskelenem
 
 Filtre işlemleri EQ, NE, GT, GE, LT, LE, IN, IS_NULL ve IS_NOT_NULL ile sınırlıdır. IN en fazla 1.000 dolu değer alır. NULL işlemleri değer almaz. Diğer işlemler tam bir değer alır. Values içindeki tip kolon tipiyle aynı olmalıdır. NUMBER değerleri ondalık metindir, kayan noktalı sayıya çevrilmez. Örneğin 1 ve 1.00 aynı sayısal anahtar kabul edilir. Boş Oracle metni ve boş RAW NULL olarak ele alındığından filtrede IS_NULL kullanılmalıdır.
 
+İlişkilerde isteğe bağlı kind alanı FOREIGN_KEY veya LOGICAL olabilir. Alan yoksa gerçek FK doğrulaması yapılır. LOGICAL yalnız açıkça tanımlanan iş ilişkisini izler ve parent tarafında etkin, doğrulanmış, NOT NULL bir anahtar gerektirir. Seçim yolları ve SCN davranışı [seçim rehberinde](selection.md) açıklanır.
+
 DATE ve TIMESTAMP değerlerinin eşdeğer yazılışları aynı anahtar değerine dönüşür. Saat dilimli değerler aynı UTC anını gösteriyorsa eşit karşılaştırılır ve özgün offset bilgisi korunur. Bu değer eşitliği desteği, Oracle'ın izin vermediği bir kolon tipini PK veya unique anahtar olarak kullanma yetkisi sağlamaz. Gerçek anahtar uygunluğu metadata aşamasında doğrulanır.
 
 Filtreler yalnız veri yapısı olarak tutulur. Henüz SQL üretimi veya yürütme yoktur. SQL ifadesine benzeyen metin bir VARCHAR2 bind değeri olarak bulunabilir, kod olarak çalıştırılmaz. Kök seçiminin filtresiz olması reddedilir.

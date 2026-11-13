@@ -157,6 +157,20 @@ class OracleMetadataIT {
         var candidate = fixture.profile(List.of(table),List.of());
         hasIssue(capabilities.check(reader.inspect(session,candidate),candidate),"KEY_MISMATCH");
     }
+    @Test void acceptsExplicitLogicalRelationButRequiresUniqueParent() throws Exception {
+        var original=profile();
+        var logical=new Relation("manual-link",original.tables().get(1).table(),List.of("ID"),
+            original.tables().getFirst().table(),List.of("ID"),RelationDirection.CHILD_TO_PARENT);
+        var tree=new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(fixture.profile(original.tables(),List.of(logical)));
+        ((com.fasterxml.jackson.databind.node.ObjectNode)tree.at("/relations/0")).put("kind","LOGICAL");
+        var parsed=assertDoesNotThrow(()->new datatransfer.profile.ProfileLoader().parse(tree.toString()));
+        hasIssue(capabilities.check(reader.inspect(session,parsed),parsed),"LOGICAL_PARENT_KEY_REQUIRED");
+        var relation=(com.fasterxml.jackson.databind.node.ObjectNode)tree.at("/relations/0");
+        relation.putArray("fromColumns").add("P_TENANT").add("P_ID");
+        relation.putArray("toColumns").add("TENANT_ID").add("ID");
+        parsed=new datatransfer.profile.ProfileLoader().parse(tree.toString());
+        assertTrue(capabilities.check(reader.inspect(session,parsed),parsed).supported());
+    }
     @Test void resolvesTargetNamesAndReportsMissingSequence() throws Exception {
         var table = new TableProfile(fixture.table("_SOURCE_ONLY"),fixture.table("_N"),new StableKey(KeyKind.PRIMARY_KEY,List.of("ID")),
             List.of(column("ID",OracleType.NUMBER,false,false)),List.of(),new IdStrategy(IdStrategyType.SEQUENCE,fixture.table("_NOSEQ")));
