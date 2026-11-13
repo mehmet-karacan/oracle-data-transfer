@@ -78,6 +78,12 @@ public final class ProfileValidator {
         if (columns.isEmpty()) add(issues, "MISSING_COLUMN", path + ".columns", "Kolon tanımı gereklidir.");
         for (var column : table.columns()) {
             if (!validIdentifier(column.name()) || column.type() == null) add(issues, "INVALID_COLUMN", path + ".columns", "Kolon adı ve tipi gereklidir.");
+            if (!column.masked() && column.maskValue()!=null) add(issues,"MASK_WITHOUT_POLICY",path+".columns","Maskeleme etkin değilken sabit maske değeri verilemez.");
+            if (column.masked()) {
+                if(!column.included())add(issues,"MASK_EXCLUDED_COLUMN",path+".columns","Dışlanan kolona maskeleme uygulanamaz.");
+                if(column.maskValue()!=null&&column.maskValue().type()!=column.type())add(issues,"MASK_TYPE",path+".columns","Maske tipi kolonla aynı olmalıdır.");
+                if(!column.nullable()&&(column.maskValue()==null||column.maskValue().value()==null))add(issues,"MASK_NULL_REQUIRED",path+".columns","Zorunlu kolona NULL maske verilemez.");
+            }
         }
         if (table.key() == null || table.key().kind() == null || table.key().columns().isEmpty()) {
             add(issues, "MISSING_STABLE_KEY", path + ".key", "Kayıt için güvenilir anahtar gereklidir.");

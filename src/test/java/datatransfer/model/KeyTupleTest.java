@@ -10,6 +10,11 @@ import static org.junit.jupiter.api.Assertions.*;
  * @author Mehmet KARACAN
  */
 class KeyTupleTest {
+    @org.junit.jupiter.api.Test void preservesOracleBaseHundredPrecisionWithoutAcceptingRoundedValues() {
+        String fortyDigits="12."+"3".repeat(38);
+        assertEquals(fortyDigits,new OracleValue(OracleType.NUMBER,fortyDigits).value());
+        assertThrows(IllegalArgumentException.class,()->new OracleValue(OracleType.NUMBER,"1."+"2".repeat(39)));
+    }
     @Test void treatsEquivalentDecimalKeysAsEqual() {
         var first = new KeyTuple(List.of("ID"), List.of(new OracleValue(OracleType.NUMBER, "1.00")));
         var second = new KeyTuple(List.of("ID"), List.of(new OracleValue(OracleType.NUMBER, "1")));

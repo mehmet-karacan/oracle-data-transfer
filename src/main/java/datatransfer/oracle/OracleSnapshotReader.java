@@ -34,6 +34,13 @@ public final class OracleSnapshotReader implements AutoCloseable {
     }
     /** Bütün seçim sorgularında kullanılacak SCN değerini verir. */
     public long scn() { return scn; }
+    /** Kaynak metadata ve oturum kimliğinin payload okuması sonunda değişmediğini doğrular. */
+    public void verifyMetadata(MetadataSnapshot expected,Profile profile)throws SQLException {
+        if(closed)throw new IllegalStateException("Seçim okuyucusu kapalı.");
+        var actual=new OracleMetadataReader().inspect(session,profile);
+        if(!expected.identity().equals(actual.identity())||!expected.tables().equals(actual.tables())||!actual.issues().isEmpty())
+            throw new IllegalArgumentException("Kaynak metadata payload okuması sırasında değişti.");
+    }
     /** Seçili kolonları bind filtrelerle okur. Callback yalnız çağrı süresince ResultSet kullanabilir. */
     public long read(TableMetadata table,List<String> columns,List<FilterPredicate> filters,long maxRows,RowConsumer consumer) throws SQLException {
         if(closed)throw new IllegalStateException("Seçim okuyucusu kapalı.");

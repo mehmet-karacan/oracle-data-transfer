@@ -35,6 +35,11 @@ public final class SelectionResult implements AutoCloseable {
     public Profile profile() { requireOpen();return profile; }
     /** Kaynak tablo tiplerini ve kimliğini payload kodlayıcısına verir. */
     public MetadataSnapshot metadata() { requireOpen();return metadata; }
+    /** Son payload satırından sonra kaynak kimliğini ve tablo metadata bilgilerini tekrar doğrular. */
+    public void verifySourceMetadata()throws SQLException {
+        requireOpen();
+        try{reader.verifyMetadata(metadata,profile);}catch(SQLException|RuntimeException|Error error){close();throw error;}
+    }
     /** Seçilmiş bir kaydın dahil edilen kolonlarını aynı SCN ile okur. */
     public void readRow(SourceRowId row,List<String> columns,OracleSnapshotReader.RowConsumer consumer) throws SQLException {
         requireOpen();

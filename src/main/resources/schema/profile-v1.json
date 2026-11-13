@@ -99,6 +99,9 @@
         "masked": {
           "type": "boolean"
         },
+        "maskValue": {
+          "anyOf": [{"$ref": "#/$defs/value"}, {"type": "null"}]
+        },
         "unique": {
           "type": "boolean"
         }

@@ -5,7 +5,7 @@ Date: 2026-11-14
 
 Oracle Data Transfer, seçilen Oracle kayıtlarını ilişkileriyle birlikte şifreli taşımak için geliştirilmektedir. Hedefteki çakışmaları önceden göstermeyi ve yeni ID üretildiğinde gelen kayıtların bağlantılarını korumayı amaçlar.
 
-Java 21 proje iskeleti, sürümlü JSON aktarım profili, tipli kayıt anahtarları, Oracle metadata keşfi ve aynı SCN üzerinden ilişkili kayıt seçimi uygulanmıştır. Profiller canlı tablo, kolon, anahtar ve ilişki bilgileriyle doğrulanır. Şifreli paket ve veri yükleme geliştirmeleri devam etmektedir.
+Java 21 proje iskeleti, sürümlü JSON aktarım profili, tipli kayıt anahtarları, Oracle metadata keşfi ve aynı SCN üzerinden ilişkili kayıt seçimi uygulanmıştır. Kayıpsız skaler ve LOB kodlama, tipli NDJSON, maskeleme ve payload boyut kontrolleri vardır. Profiller canlı tablo, kolon, anahtar ve ilişki bilgileriyle doğrulanır. Şifreli paket ve veri yükleme geliştirmeleri devam etmektedir.
 
 ## Derleme ve test
 
@@ -42,6 +42,7 @@ var profile = new datatransfer.profile.ProfileLoader()
 - [İlk geliştirme durumu](docs/development-status.md)
 - [Güncel uygulama ilerlemesi](docs/implementation-progress.md)
 - [Tutarlı kayıt seçimi](docs/selection.md)
+- [Tipli veri ve maskeleme](docs/payload-format.md)
 
 ## Repo bilgileri
 

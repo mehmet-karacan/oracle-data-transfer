@@ -33,11 +33,13 @@ public record OracleValue(OracleType type, String value) {
         }
     }
 
+    /** Oracle'ın yirmi taban yüz basamağına sığan değerleri yuvarlamadan normalleştirir. */
     private static String normalizeNumber(String value) {
         if (value.length() > 256) throw new IllegalArgumentException("Sayı gösterimi çok uzundur.");
         var number = new BigDecimal(value).stripTrailingZeros();
         long exponent = (long) number.precision() - number.scale() - 1;
-        if (number.precision() > 38 || (number.signum() != 0 && (exponent < -130 || exponent > 125))) {
+        long baseHundredDigits = Math.floorDiv(exponent, 2) - Math.floorDiv(-(long) number.scale(), 2) + 1;
+        if (baseHundredDigits > 20 || (number.signum() != 0 && (exponent < -130 || exponent > 125))) {
             throw new IllegalArgumentException("Değer Oracle NUMBER sınırlarını aşıyor.");
         }
         return number.signum() == 0 ? "0" : number.toPlainString();

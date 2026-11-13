@@ -14,6 +14,16 @@ import static org.junit.jupiter.api.Assertions.*;
  * @author Mehmet KARACAN
  */
 class ProfileLoaderTest {
+    @Test void acceptsTypedMaskConstantAndRejectsUnsafeMaskPolicies() throws Exception {
+        var node=(ObjectNode)new ObjectMapper().readTree(sample());
+        var column=(ObjectNode)node.at("/tables/0/columns/2");column.put("masked",true);
+        column.putObject("maskValue").put("type","VARCHAR2").put("value","hidden");
+        assertDoesNotThrow(()->loader.parse(node.toString()));
+        column.put("masked",false);assertThrows(ProfileFormatException.class,()->loader.parse(node.toString()));
+        column.put("masked",true);column.putObject("maskValue").put("type","NUMBER").put("value","1");
+        assertThrows(ProfileFormatException.class,()->loader.parse(node.toString()));
+        column.remove("maskValue");column.put("nullable",false);assertThrows(ProfileFormatException.class,()->loader.parse(node.toString()));
+    }
     private final ProfileLoader loader = new ProfileLoader();
     private String sample() throws Exception {
         return Files.readString(Path.of("examples/order-subset.profile.json"));

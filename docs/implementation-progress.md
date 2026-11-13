@@ -9,8 +9,8 @@ Kullanıcının bütün ürünü tamamlama talebi bu listeden izlenir. Her tamam
 | --- | --- | --- | --- |
 | 1 | Proje ve profil temeli | Tamamlandı | 5b06f9b, 36 birim testi ve 1 Oracle smoke testi |
 | 2 | Oracle metadata ve canlı profil doğrulaması | Tamamlandı | db7f842 commit ve push, Java 21 ile -Poracle-it clean verify, 39 birim ve 20 canlı Oracle testi geçti |
-| 3 | Tutarlı seçili kayıt ve ilişki toplama | Tamamlandı | Java 21 ile -Poracle-it clean verify, 39 birim ve 41 canlı Oracle testi geçti |
-| 4 | Kayıpsız veri tipleri ve maskeleme | Bekliyor | |
+| 3 | Tutarlı seçili kayıt ve ilişki toplama | Tamamlandı | fe5874f commit ve push, Java 21 ile -Poracle-it clean verify, 39 birim ve 41 canlı Oracle testi geçti |
+| 4 | Kayıpsız veri tipleri ve maskeleme | Tamamlandı | Java 21 ile -Poracle-it clean verify, 51 birim ve 54 canlı Oracle testi geçti. Tipli NDJSON, LOB akışı, maskeleme ve charset kontrolleri uygulandı |
 | 5 | İmzalı ve şifreli paket | Bekliyor | |
 | 6 | Hedef karşılaştırması ve çakışma raporu | Bekliyor | |
 | 7 | Operatör kararları ve bağımlılık etkileri | Bekliyor | |
@@ -40,3 +40,9 @@ Testler Java fixture kullanır. Rastgele isimler ve yalnız başarıyla oluştur
 2026-11-14 tarihinde tek SCN okuyucusu ve izinli yol yürütücüsü gerçek Oracle üzerinde doğrulandı. İki sipariş seçildiğinde ortak müşteri ve ürün tekilleştirildi, üçüncü sipariş alınmadı. Farklı başlangıçların ilişki izinleri ayrıldı. Dolaşım arasında güncellenen parent eski SCN üzerinden okundu. Birleşik PK, unique referansı, kısmi NULL FK, tırnaklı tablo ve kolon, ulusal karakter filtresi ve nanosaniyeli timestamp anahtarı doğrulandı.
 
 Kayıt veya anahtar projeksiyonu boyut sınırında sonuç kesilerek başarılı gösterilmez. Eksik mantıksal parent ve değişmiş metadata seçimi durdurur. UNDO yetersizliği için JDBC sınırında ORA-01555 enjekte edildi, gerçek veritabanının UNDO alanı tüketilmedi. Geçersiz DDL görüntüsü gerçek test tablosunda sınandı. Kodlayıcı ve LOB aşaması henüz tamamlanmadığından tam payload boyut kabulü bu maddeye ait değildir. Ayrıntılar [seçim rehberindedir](selection.md).
+
+## Veri kodlama maddesi kanıtı
+
+2026-11-14 tarihinde temiz derleme ile 51 birim ve 54 canlı Oracle testi geçti. Başarısız ve atlanan test yoktur. Kayıpsız skaler veri, saat dilimi bölgesi ve DST offset'i, NULL ve boş LOB ayrımı, geçici locator üzerinden BLOB/CLOB/NCLOB geri yazımı doğrulandı. NDJSON kapalı alan sözleşmesi, anahtar bütünlüğü, UTF-8, satır ve toplam payload sınırları uygulanır. Maskeleme payload yazımından önce gerçekleşir ve son metadata değişikliği bütün çıktıyı geçersiz kılar.
+
+VARCHAR2 BYTE taşması ve ulusal karakterlerin surrogate uzunluğu gerçek Oracle kolon metadata bilgisiyle sınandı. CLOB dönüşüm kaybı JDBC yazıcısına enjekte edilerek geri okuma kontrolü doğrulandı. 64 MiB sınırı üretilmiş akış testidir. Gerçek 64 MiB Oracle geri yazımı ve 100.000 kayıt performans kabulü bu kanıta dahil değildir. Hedef önizlemenin maskelenmiş payload kullanımı, önizleme maddesinde ayrıca test edilecektir. Ayrıntılar [payload rehberindedir](payload-format.md).
