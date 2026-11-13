@@ -68,4 +68,14 @@ class ProfileLoaderTest {
         Path file = directory.resolve("invalid.json"); Files.write(file, bytes);
         assertThrows(ProfileFormatException.class, () -> loader.read(file));
     }
+    @Test void rejectsEmptyRawFilter() throws Exception {
+        var node = (ObjectNode) new ObjectMapper().readTree(sample());
+        ((ObjectNode) node.at("/tables/0/columns/2")).put("type", "RAW");
+        var filter = (ObjectNode) node.at("/roots/0/filters/0");
+        filter.put("column", "DESCRIPTION"); filter.put("operator", "EQ");
+        filter.putArray("values").addObject().put("type", "RAW").put("value", "");
+        assertThrows(ProfileFormatException.class, () -> loader.parse(node.toString()));
+        filter.put("operator", "IN");
+        assertThrows(ProfileFormatException.class, () -> loader.parse(node.toString()));
+    }
 }

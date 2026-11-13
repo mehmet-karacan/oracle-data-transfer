@@ -29,4 +29,25 @@ class KeyTupleTest {
     @Test void rejectsUnboundedNumericExponent() {
         assertThrows(IllegalArgumentException.class, () -> new OracleValue(OracleType.NUMBER, "1e100000000"));
     }
+    @Test void normalizesEquivalentDateKeys() {
+        var a = new KeyTuple(List.of("CREATED_AT"), List.of(new OracleValue(OracleType.DATE, "2026-11-14T00:00")));
+        var b = new KeyTuple(List.of("CREATED_AT"), List.of(new OracleValue(OracleType.DATE, "2026-11-14T00:00:00")));
+        assertEquals(a, b); assertEquals(a.hashCode(), b.hashCode());
+    }
+    @Test void normalizesEquivalentTimestampFractions() {
+        var a = new KeyTuple(List.of("CREATED_AT"), List.of(new OracleValue(OracleType.TIMESTAMP, "2026-11-14T00:00:00.1")));
+        var b = new KeyTuple(List.of("CREATED_AT"), List.of(new OracleValue(OracleType.TIMESTAMP, "2026-11-14T00:00:00.100000000")));
+        assertEquals(a, b); assertEquals(a.hashCode(), b.hashCode());
+    }
+    @Test void comparesZonedInstantsWhileRetainingOffsets() {
+        var a = new OracleValue(OracleType.TIMESTAMP_WITH_TIME_ZONE, "2026-11-14T03:00:00+03:00");
+        var b = new OracleValue(OracleType.TIMESTAMP_WITH_TIME_ZONE, "2026-11-14T00:00:00Z");
+        assertEquals(a, b); assertEquals(a.hashCode(), b.hashCode());
+        assertTrue(a.value().endsWith("+03:00"));
+        assertTrue(b.value().endsWith("Z"));
+    }
+    @Test void rejectsEmptyRawKey() {
+        assertThrows(IllegalArgumentException.class,
+            () -> new KeyTuple(List.of("ID"), List.of(new OracleValue(OracleType.RAW, ""))));
+    }
 }

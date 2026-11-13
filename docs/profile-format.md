@@ -22,7 +22,9 @@ Tablo anahtarı PRIMARY_KEY veya UNIQUE olabilir. Anahtar kolonlarının profild
 
 Anahtar, eşleştirme, unique ve ilişki kolonları dışlanamaz veya maskelenemez. Anahtar olmayan kolonlardaki masked alanı şimdilik bir politika beyanıdır. Maskeleme algoritması bu aşamada uygulanmaz.
 
-Filtre işlemleri EQ, NE, GT, GE, LT, LE, IN, IS_NULL ve IS_NOT_NULL ile sınırlıdır. IN en fazla 1.000 dolu değer alır. NULL işlemleri değer almaz. Diğer işlemler tam bir değer alır. Values içindeki tip kolon tipiyle aynı olmalıdır. NUMBER değerleri ondalık metindir, kayan noktalı sayıya çevrilmez. Örneğin 1 ve 1.00 aynı sayısal anahtar kabul edilir. Boş Oracle metni NULL olarak ele alındığından filtrede IS_NULL kullanılmalıdır.
+Filtre işlemleri EQ, NE, GT, GE, LT, LE, IN, IS_NULL ve IS_NOT_NULL ile sınırlıdır. IN en fazla 1.000 dolu değer alır. NULL işlemleri değer almaz. Diğer işlemler tam bir değer alır. Values içindeki tip kolon tipiyle aynı olmalıdır. NUMBER değerleri ondalık metindir, kayan noktalı sayıya çevrilmez. Örneğin 1 ve 1.00 aynı sayısal anahtar kabul edilir. Boş Oracle metni ve boş RAW NULL olarak ele alındığından filtrede IS_NULL kullanılmalıdır.
+
+DATE ve TIMESTAMP değerlerinin eşdeğer yazılışları aynı anahtar değerine dönüşür. Saat dilimli değerler aynı UTC anını gösteriyorsa eşit karşılaştırılır ve özgün offset bilgisi korunur. Bu değer eşitliği desteği, Oracle'ın izin vermediği bir kolon tipini PK veya unique anahtar olarak kullanma yetkisi sağlamaz. Gerçek anahtar uygunluğu metadata aşamasında doğrulanır.
 
 Filtreler yalnız veri yapısı olarak tutulur. Henüz SQL üretimi veya yürütme yoktur. SQL ifadesine benzeyen metin bir VARCHAR2 bind değeri olarak bulunabilir, kod olarak çalıştırılmaz. Kök seçiminin filtresiz olması reddedilir.
 

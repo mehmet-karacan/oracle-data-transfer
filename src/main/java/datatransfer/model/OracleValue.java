@@ -20,13 +20,14 @@ public record OracleValue(OracleType type, String value) {
                 case VARCHAR2, NVARCHAR2, CHAR, NCHAR -> value.isEmpty() ? null : value;
                 case RAW -> normalizeRaw(value);
                 case DATE -> {
-                    if (LocalDateTime.parse(value).getNano() != 0) {
+                    var parsed = LocalDateTime.parse(value);
+                    if (parsed.getNano() != 0) {
                         throw new IllegalArgumentException("DATE kesirli saniye içeremez.");
                     }
-                    yield value;
+                    yield parsed.toString();
                 }
-                case TIMESTAMP -> { LocalDateTime.parse(value); yield value; }
-                case TIMESTAMP_WITH_TIME_ZONE -> { OffsetDateTime.parse(value); yield value; }
+                case TIMESTAMP -> LocalDateTime.parse(value).toString();
+                case TIMESTAMP_WITH_TIME_ZONE -> OffsetDateTime.parse(value).toString();
                 default -> throw new IllegalArgumentException("LOB filtre veya anahtar değeri olamaz.");
             };
         }
@@ -43,9 +44,24 @@ public record OracleValue(OracleType type, String value) {
     }
 
     private static String normalizeRaw(String value) {
+        if (value.isEmpty()) return null;
         if (value.length() % 2 != 0 || !value.matches("[0-9a-fA-F]*")) {
             throw new IllegalArgumentException("RAW değeri çift uzunluklu hex olmalıdır.");
         }
         return value.toUpperCase(Locale.ROOT);
+    }
+
+    /** Saat dilimli değerleri özgün offset bilgisini değiştirmeden aynı UTC anına göre karşılaştırır. */
+    @Override public boolean equals(Object other) {
+        return this == other || other instanceof OracleValue that
+                && type == that.type && Objects.equals(equalityValue(), that.equalityValue());
+    }
+
+    /** Eşit Oracle değerlerinin anahtar haritalarında aynı hash değerini kullanmasını sağlar. */
+    @Override public int hashCode() { return Objects.hash(type, equalityValue()); }
+
+    private Object equalityValue() {
+        return type == OracleType.TIMESTAMP_WITH_TIME_ZONE && value != null
+                ? OffsetDateTime.parse(value).toInstant() : value;
     }
 }

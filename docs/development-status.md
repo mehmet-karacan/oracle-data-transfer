@@ -47,6 +47,10 @@ Kaynaklar: [Oracle JDBC uyumluluk matrisi](https://docs.oracle.com/en/database/o
 
 Profil testlerinde önce eksik davranışlar nedeniyle başarısızlık görüldü, sonra uygulama eklendi. Bozuk UTF-8'in filtre değerini sessizce değiştirdiği senaryo ayrıca başarısız testle gösterildi ve düzeltildi.
 
+Bağımsız kod incelemesinde eşdeğer tarih gösterimlerinin farklı anahtar üretmesi ve boş RAW değerinin dolu anahtar kabul edilmesi bulundu. Her iki bulgu başarısız regresyon testleriyle doğrulandı ve düzeltildi. Saat dilimli değerlerde eşit UTC anı karşılaştırılırken offset bilgisi korundu.
+
 Gerçek Oracle testinde oturum açma, yalnız koşuma ait ODT_TEST_ tablosu oluşturma, insert rollback ve tablonun tamamen kaldırılması kontrol edildi. Test hedefi Oracle 19 olarak görüldü. Mevcut iş tablolarına yazılmadı.
+
+Son doğrulama komutu `./mvnw.cmd -B -Poracle-smoke clean verify` oldu. Java 21 altında 36 birim testi ve 1 gerçek Oracle testi başarılı tamamlandı. Bu sonuç yalnız 2026-11-14 tarihli mevcut iskelet ve profil kapsamına aittir.
 
 Metadata keşfi, şifreli paket üretimi, çatışma analizi, ID üretimi ve gerçek veri aktarımı bu testlerin kapsamı dışındadır.
