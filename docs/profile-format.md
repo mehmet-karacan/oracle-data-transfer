@@ -3,7 +3,7 @@
 Author: Mehmet KARACAN
 Date: 2026-11-14
 
-Oracle Data Transfer profil okuyucusu UTF-8 JSON dosyasını önce yerel JSON Schema ile, sonra tablo ve ilişki kurallarıyla doğrular. Bu belge uygulanan statik profil sözleşmesini açıklar. Canlı veritabanı metadata doğrulaması sonraki geliştirme adımıdır.
+Oracle Data Transfer profil okuyucusu UTF-8 JSON dosyasını önce yerel JSON Schema ile, sonra tablo ve ilişki kurallarıyla doğrular. Bu belge statik profil sözleşmesini açıklar. Canlı veritabanı kontrolü [metadata rehberinde](oracle-metadata.md) anlatılır.
 
 | Alan | Anlamı |
 | --- | --- |
@@ -16,9 +16,9 @@ Oracle Data Transfer profil okuyucusu UTF-8 JSON dosyasını önce yerel JSON Sc
 
 Dosya en fazla 1 MiB olabilir. Yinelenen JSON alanları, bilinmeyen alanlar, ham SQL, yanlış tipler ve ikinci JSON belgesi reddedilir. Alan değerleri hata mesajına kopyalanmaz.
 
-Tablo, owner ve kolon adları bu ilk sözleşmede büyük harfli normal Oracle adlarıdır. Çift tırnak gerektiren adlar kabul edilmez. Bu kısıt yalnız profil temelinin mevcut kapsamıdır. Oracle metadata adaptörü geliştirildiğinde quoted identifier desteği ayrıca eklenecektir.
+Tablo, owner ve kolon adları Oracle sözlüğündeki biçimiyle yazılır. Normal adlar genellikle büyük harflidir. Tırnaklı nesnelerde büyük küçük harf ve boşluklar korunur. Örneğin `Mixed Value` kolonunu profil içinde dış SQL tırnakları olmadan yazın. Adlar UTF-8 olarak en fazla 128 bayttır. Çift tırnak ve denetim karakterleri reddedilir. SQL üretimi geçerli adları kendisi tırnaklar, değerler bind parametresidir.
 
-Tablo anahtarı PRIMARY_KEY veya UNIQUE olabilir. Anahtar kolonlarının profilde mevcut ve NOT NULL olarak beyan edilmiş olması gerekir. Unique kolon beyanları ile matchColumns bilgisinin gerçek unique constraint karşılığı sonraki metadata adımında kontrol edilecektir. Bu beyanlara güvenerek DML üretilmez.
+Tablo anahtarı PRIMARY_KEY veya UNIQUE olabilir. Anahtar kolonlarının profilde mevcut ve NOT NULL olarak beyan edilmiş olması gerekir. Canlı metadata kontrolü sıralı anahtar kolonlarını, gerçek NOT NULL bilgisini ve etkin, doğrulanmış constraint karşılığını denetler. Unique kolon beyanları ve matchColumns da gerçek anahtarla karşılaştırılır. Yalnız profil beyanına güvenerek DML üretilmez.
 
 Anahtar, eşleştirme, unique ve ilişki kolonları dışlanamaz veya maskelenemez. Anahtar olmayan kolonlardaki masked alanı şimdilik bir politika beyanıdır. Maskeleme algoritması bu aşamada uygulanmaz.
 

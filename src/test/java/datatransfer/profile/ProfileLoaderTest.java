@@ -23,6 +23,15 @@ class ProfileLoaderTest {
         assertEquals("selected-orders", profile.name());
         assertEquals(2, profile.tables().size());
     }
+    @Test void retainsExactQuotedNamesAndRejectsInvalidIdentifierBytes() throws Exception {
+        String renamed = sample().replace("DESCRIPTION", "Ürün Açıklaması");
+        assertDoesNotThrow(() -> loader.parse(renamed));
+        for (String invalid : new String[]{"X\"Y", "X\nY", "ü".repeat(65), "X\u0000Y"}) {
+            var node = (ObjectNode) new ObjectMapper().readTree(sample());
+            ((ObjectNode)node.at("/tables/0/columns/2")).put("name",invalid);
+            assertThrows(ProfileFormatException.class,() -> loader.parse(node.toString()));
+        }
+    }
     @Test void appliesDefaultLimitsWhenOmitted() throws Exception {
         var node = (ObjectNode) new ObjectMapper().readTree(sample()); node.remove("limits");
         var profile = loader.parse(node.toString());

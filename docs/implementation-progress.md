@@ -1,0 +1,36 @@
+# Oracle Data Transfer uygulama ilerlemesi
+
+Author: Mehmet KARACAN
+Date: 2026-11-14
+
+Kullanıcının bütün ürünü tamamlama talebi bu listeden izlenir. Her tamamlanan madde test kanıtı, Türkçe ASCII commit mesajı ve push ile kapanır. Önceki başlangıç raporu tarihsel kanıt olarak korunur.
+
+| Madde | Kapsam | Durum | Kanıt |
+| --- | --- | --- | --- |
+| 1 | Proje ve profil temeli | Tamamlandı | 5b06f9b, 36 birim testi ve 1 Oracle smoke testi |
+| 2 | Oracle metadata ve canlı profil doğrulaması | Tamamlandı | Java 21 ile -Poracle-it clean verify, 39 birim ve 20 canlı Oracle testi geçti |
+| 3 | Tutarlı seçili kayıt ve ilişki toplama | Bekliyor | |
+| 4 | Kayıpsız veri tipleri ve maskeleme | Bekliyor | |
+| 5 | İmzalı ve şifreli paket | Bekliyor | |
+| 6 | Hedef karşılaştırması ve çakışma raporu | Bekliyor | |
+| 7 | Operatör kararları ve bağımlılık etkileri | Bekliyor | |
+| 8 | ID eşleme ve ilişki dönüşümü | Bekliyor | |
+| 9 | Transaction ile uygulama ve doğrulama | Bekliyor | |
+| 10 | Kesinti, journal ve uzlaştırma | Bekliyor | |
+| 11 | SQL*Plus ve SQLcl yolu | Bekliyor | |
+| 12 | Operatör akışı, dağıtım ve son kabul | Bekliyor | |
+
+Referanslar: [Tasarım](design/oracle-secili-veri-aktarimi-tasarim.md) ve [Geliştirme planı](plans/oracle-secili-veri-aktarimi-gelistirme-plani.md). Kullanıcının son listesi veri kodlamasını ayrı madde saydığı için bu tablodaki numaralar geliştirme planındaki görev numaralarından farklı olabilir.
+
+## Uygulama kararları
+
+- Mevcut codex/profile-foundation dalında ve kullanıcının belirttiği klasörde devam edilir.
+- Kimlik dosyasının içeriği çıktıya veya Git'e alınmaz. Test fixture'ları yalnız bu koşumda oluşturulan ODT_TEST_ nesneleridir.
+- Metadata keşfi kendi başına yükleme yetkisi oluşturmaz. Hedef trigger ve VPD gibi belirsiz yan etkiler açık engel olarak raporlanır.
+- İlk Oracle bağlantı yolu JDBC Thin'dir. TCP bağlantısında Oracle native şifreleme ve bütünlük zorunlu istenir. TCPS seçeneğinde sunucu kimliği doğrulaması kapatılmaz.
+
+## Metadata maddesi kanıtı
+
+2026-11-14 tarihinde Oracle 19c test servisinde tablo, kolon, birleşik PK ve FK, unique referansı, identity, trigger, sequence ve tırnaklı kolon keşfi doğrulandı. Olmayan nesne, hatalı profil, eksik metadata, sahte FK, yanlış anahtar sırası, desteklenmeyen tip ve korunması gereken kolonun profilden çıkarılması reddedildi. Koşumda başarısız veya atlanan test yoktur.
+
+Testler Java fixture kullanır. Rastgele isimler ve yalnız başarıyla oluşturulan nesneleri temizleme kaydı, sabit SQL fixture yerine seçildi. Ürün metadata sorguları gerçek bağlantı üzerinde SELECT dışında sorgu gönderilemeyecek test sarmalayıcısıyla da çalıştı. Ayrı CREATE yetkisi olmayan gerçek hesap ve canlı TCPS uç noktası doğrulaması henüz yoktur. Bunlar son kabul matrisinde açıkça izlenecek, mevcut kanıt bu sonuçları sağlıyor gibi sunulmayacaktır.

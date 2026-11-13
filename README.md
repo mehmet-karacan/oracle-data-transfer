@@ -5,7 +5,7 @@ Date: 2026-11-14
 
 Oracle Data Transfer, seçilen Oracle kayıtlarını ilişkileriyle birlikte şifreli taşımak için geliştirilmektedir. Hedefteki çakışmaları önceden göstermeyi ve yeni ID üretildiğinde gelen kayıtların bağlantılarını korumayı amaçlar.
 
-Java 21 proje iskeleti, sürümlü JSON aktarım profili, profil doğrulayıcı ve tipli kayıt anahtarları uygulanmıştır. Oracle bağlantısı ayrı bir testle doğrulanır. Ürün seviyesinde metadata keşfi, şifreleme ve veri yükleme henüz uygulanmamıştır.
+Java 21 proje iskeleti, sürümlü JSON aktarım profili, tipli kayıt anahtarları ve Oracle metadata keşfi uygulanmıştır. Profiller canlı tablo, kolon, anahtar ve ilişki bilgileriyle doğrulanır. Şifreli paket ve veri yükleme geliştirmeleri devam etmektedir.
 
 ## Derleme ve test
 
@@ -19,10 +19,10 @@ Java 21 kullanın. Maven Wrapper gereken Maven sürümünü indirir. İlk çalı
 Oracle testi varsayılan çalışmada kapalıdır. Yerel kimlik dosyası hazır olduğunda açıkça etkinleştirilir:
 
 ```powershell
-.\mvnw.cmd -Poracle-smoke verify
+.\mvnw.cmd -Poracle-it verify
 ```
 
-Bu test yalnız kendi oluşturduğu rastgele `ODT_TEST_` tablosuna yazıp rollback kontrolü yapar, sonra tabloyu kaldırır. Mevcut iş tablolarını kullanmaz. Test hesabının CREATE TABLE ve tablespace kotası bulunmalıdır. Kaynak koddaki ürün akışı hedefte kurulum gerektirmez.
+Bu testler yalnız kendi oluşturduğu rastgele `ODT_TEST_` nesnelerini kullanır ve sonunda kaldırır. Mevcut iş tablolarını kullanmaz. Fixture hesabının CREATE TABLE, CREATE SEQUENCE, CREATE TRIGGER yetkileri ve tablespace kotası bulunmalıdır. Metadata ürün kodu yalnız SELECT çalıştırır ve hedefte nesne kurmaz. `oracle-smoke` eski profil adı da aynı entegrasyon testlerini etkinleştirir.
 
 ## Aktarım profili
 
@@ -33,13 +33,14 @@ var profile = new datatransfer.profile.ProfileLoader()
     .read(java.nio.file.Path.of("examples/order-subset.profile.json"));
 ```
 
-Profildeki tablo, nullable ve unique beyanları henüz canlı Oracle metadata bilgisiyle karşılaştırılmaz. Bu aşamadaki geçerlilik sonucu veri yükleme izni değildir. Kütüphane iskeletidir, çalıştırılabilir aktarım CLI'si henüz yoktur.
+`ProfileLoader` statik doğrulama yapar. `OracleMetadataReader` ve `OracleCapabilities` canlı metadata doğrulamasını sağlar. Başarılı metadata kontrolü tek başına veri yükleme izni değildir. Çalıştırılabilir aktarım CLI'si henüz yoktur. Bağlantı ve destek sınırları [metadata rehberinde](docs/oracle-metadata.md) açıklanır.
 
 ## Tasarım ve ilerleme
 
 - [Tasarım](docs/design/oracle-secili-veri-aktarimi-tasarim.md)
 - [Geliştirme planı](docs/plans/oracle-secili-veri-aktarimi-gelistirme-plani.md)
 - [İlk geliştirme durumu](docs/development-status.md)
+- [Güncel uygulama ilerlemesi](docs/implementation-progress.md)
 
 ## Repo bilgileri
 

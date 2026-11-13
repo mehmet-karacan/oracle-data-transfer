@@ -182,7 +182,7 @@ public final class ProfileValidator {
         return result;
     }
     private boolean isLob(OracleType type) { return type == OracleType.BLOB || type == OracleType.CLOB || type == OracleType.NCLOB; }
-    private boolean validIdentifier(String name) { return name != null && name.matches("[A-Z][A-Z0-9_$#]{0,127}"); }
+    private boolean validIdentifier(String name) { return OracleIdentifier.valid(name); }
     private boolean validId(TableId id) { return id != null && validIdentifier(id.owner()) && validIdentifier(id.name()); }
     private void add(List<ValidationIssue> issues, String code, String path, String message) { issues.add(new ValidationIssue(code, path, message)); }
 }
