@@ -1,0 +1,402 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mehmet-karacan/oracle-data-transfer/profile-v1",
+  "title": "Oracle Data Transfer profile v1",
+  "description": "Oracle Data Transfer aktarım profili yapısını tanımlar. Author: Mehmet KARACAN. Date: 2026-11-14.",
+  "type": "object",
+  "properties": {
+    "profileVersion": {
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$"
+    },
+    "tables": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/tableProfile"
+      },
+      "minItems": 1,
+      "maxItems": 256
+    },
+    "roots": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/root"
+      },
+      "minItems": 1,
+      "maxItems": 256
+    },
+    "relations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/relation"
+      },
+      "minItems": 0,
+      "maxItems": 1024
+    },
+    "limits": {
+      "$ref": "#/$defs/limits"
+    }
+  },
+  "required": [
+    "profileVersion",
+    "name",
+    "tables",
+    "roots",
+    "relations"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "tableId": {
+      "type": "object",
+      "properties": {
+        "owner": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_$#]{0,127}$"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_$#]{0,127}$"
+        }
+      },
+      "required": [
+        "owner",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "column": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_$#]{0,127}$"
+        },
+        "type": {
+          "enum": [
+            "NUMBER",
+            "VARCHAR2",
+            "NVARCHAR2",
+            "CHAR",
+            "NCHAR",
+            "DATE",
+            "TIMESTAMP",
+            "TIMESTAMP_WITH_TIME_ZONE",
+            "RAW",
+            "CLOB",
+            "NCLOB",
+            "BLOB"
+          ]
+        },
+        "nullable": {
+          "type": "boolean"
+        },
+        "included": {
+          "type": "boolean"
+        },
+        "masked": {
+          "type": "boolean"
+        },
+        "unique": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "nullable",
+        "included",
+        "masked",
+        "unique"
+      ],
+      "additionalProperties": false
+    },
+    "key": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "PRIMARY_KEY",
+            "UNIQUE"
+          ]
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_$#]{0,127}$"
+          },
+          "minItems": 1,
+          "maxItems": 128,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "kind",
+        "columns"
+      ],
+      "additionalProperties": false
+    },
+    "idStrategy": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "enum": [
+            "PRESERVE",
+            "SEQUENCE",
+            "IDENTITY_OR_TRIGGER",
+            "COMPOSITE"
+          ]
+        },
+        "sequence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/tableId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "sequence"
+      ],
+      "additionalProperties": false
+    },
+    "tableProfile": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "$ref": "#/$defs/tableId"
+        },
+        "target": {
+          "$ref": "#/$defs/tableId"
+        },
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/column"
+          },
+          "minItems": 1,
+          "maxItems": 1000
+        },
+        "matchColumns": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_$#]{0,127}$"
+          },
+          "minItems": 0,
+          "maxItems": 128,
+          "uniqueItems": true
+        },
+        "idStrategy": {
+          "$ref": "#/$defs/idStrategy"
+        }
+      },
+      "required": [
+        "table",
+        "target",
+        "key",
+        "columns",
+        "matchColumns",
+        "idStrategy"
+      ],
+      "additionalProperties": false
+    },
+    "value": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "enum": [
+            "NUMBER",
+            "VARCHAR2",
+            "NVARCHAR2",
+            "CHAR",
+            "NCHAR",
+            "DATE",
+            "TIMESTAMP",
+            "TIMESTAMP_WITH_TIME_ZONE",
+            "RAW"
+          ]
+        },
+        "value": {
+          "type": "string",
+          "maxLength": 65536
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "filter": {
+      "type": "object",
+      "properties": {
+        "column": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_$#]{0,127}$"
+        },
+        "operator": {
+          "enum": [
+            "EQ",
+            "NE",
+            "GT",
+            "GE",
+            "LT",
+            "LE",
+            "IN",
+            "IS_NULL",
+            "IS_NOT_NULL"
+          ]
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value"
+          },
+          "minItems": 0,
+          "maxItems": 1000
+        }
+      },
+      "required": [
+        "column",
+        "operator",
+        "values"
+      ],
+      "additionalProperties": false
+    },
+    "root": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "$ref": "#/$defs/tableId"
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/filter"
+          },
+          "minItems": 1,
+          "maxItems": 128
+        },
+        "relationPaths": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$"
+            },
+            "minItems": 1,
+            "maxItems": 32
+          },
+          "minItems": 0,
+          "maxItems": 128
+        }
+      },
+      "required": [
+        "table",
+        "filters",
+        "relationPaths"
+      ],
+      "additionalProperties": false
+    },
+    "relation": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$"
+        },
+        "from": {
+          "$ref": "#/$defs/tableId"
+        },
+        "fromColumns": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_$#]{0,127}$"
+          },
+          "minItems": 1,
+          "maxItems": 128,
+          "uniqueItems": true
+        },
+        "to": {
+          "$ref": "#/$defs/tableId"
+        },
+        "toColumns": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_$#]{0,127}$"
+          },
+          "minItems": 1,
+          "maxItems": 128,
+          "uniqueItems": true
+        },
+        "direction": {
+          "enum": [
+            "CHILD_TO_PARENT",
+            "PARENT_TO_CHILD"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "from",
+        "fromColumns",
+        "to",
+        "toColumns",
+        "direction"
+      ],
+      "additionalProperties": false
+    },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "maxRows": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "maxUncompressedBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1073741824
+        },
+        "maxRowBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1048576
+        },
+        "maxLobBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 67108864
+        },
+        "chunkBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4194304
+        }
+      },
+      "required": [
+        "maxRows",
+        "maxUncompressedBytes",
+        "maxRowBytes",
+        "maxLobBytes",
+        "chunkBytes"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

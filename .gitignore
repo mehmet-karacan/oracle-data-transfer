@@ -1,0 +1,20 @@
+# Oracle Data Transfer derleme çıktılarını ve yerel sırları Git dışında tutar.
+# Author: Mehmet KARACAN
+# Date: 2026-11-14
+
+target/
+.local/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.odtp
+.superpowers/
+.idea/
+*.iml
+.vscode/
+

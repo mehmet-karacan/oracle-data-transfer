@@ -1,0 +1,154 @@
+{
+  "profileVersion": 1,
+  "name": "selected-orders",
+  "tables": [
+    {
+      "table": {
+        "owner": "APP",
+        "name": "ORDERS"
+      },
+      "target": {
+        "owner": "APP",
+        "name": "ORDERS"
+      },
+      "key": {
+        "kind": "PRIMARY_KEY",
+        "columns": [
+          "ID"
+        ]
+      },
+      "columns": [
+        {
+          "name": "ID",
+          "type": "NUMBER",
+          "nullable": false,
+          "included": true,
+          "masked": false,
+          "unique": true
+        },
+        {
+          "name": "CUSTOMER_ID",
+          "type": "NUMBER",
+          "nullable": false,
+          "included": true,
+          "masked": false,
+          "unique": false
+        },
+        {
+          "name": "DESCRIPTION",
+          "type": "VARCHAR2",
+          "nullable": true,
+          "included": true,
+          "masked": true,
+          "unique": false
+        }
+      ],
+      "matchColumns": [],
+      "idStrategy": {
+        "type": "SEQUENCE",
+        "sequence": {
+          "owner": "APP",
+          "name": "ORDER_SEQ"
+        }
+      }
+    },
+    {
+      "table": {
+        "owner": "APP",
+        "name": "CUSTOMERS"
+      },
+      "target": {
+        "owner": "APP",
+        "name": "CUSTOMERS"
+      },
+      "key": {
+        "kind": "PRIMARY_KEY",
+        "columns": [
+          "ID"
+        ]
+      },
+      "columns": [
+        {
+          "name": "ID",
+          "type": "NUMBER",
+          "nullable": false,
+          "included": true,
+          "masked": false,
+          "unique": true
+        },
+        {
+          "name": "CUSTOMER_NO",
+          "type": "VARCHAR2",
+          "nullable": false,
+          "included": true,
+          "masked": false,
+          "unique": true
+        }
+      ],
+      "matchColumns": [
+        "CUSTOMER_NO"
+      ],
+      "idStrategy": {
+        "type": "PRESERVE",
+        "sequence": null
+      }
+    }
+  ],
+  "roots": [
+    {
+      "table": {
+        "owner": "APP",
+        "name": "ORDERS"
+      },
+      "filters": [
+        {
+          "column": "ID",
+          "operator": "IN",
+          "values": [
+            {
+              "type": "NUMBER",
+              "value": "200"
+            },
+            {
+              "type": "NUMBER",
+              "value": "201"
+            }
+          ]
+        }
+      ],
+      "relationPaths": [
+        [
+          "order-customer"
+        ]
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "name": "order-customer",
+      "from": {
+        "owner": "APP",
+        "name": "ORDERS"
+      },
+      "fromColumns": [
+        "CUSTOMER_ID"
+      ],
+      "to": {
+        "owner": "APP",
+        "name": "CUSTOMERS"
+      },
+      "toColumns": [
+        "ID"
+      ],
+      "direction": "CHILD_TO_PARENT"
+    }
+  ],
+  "limits": {
+    "maxRows": 100000,
+    "maxUncompressedBytes": 1073741824,
+    "maxRowBytes": 1048576,
+    "maxLobBytes": 67108864,
+    "chunkBytes": 4194304
+  }
+}
+
