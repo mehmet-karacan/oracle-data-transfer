@@ -19,7 +19,7 @@ public final class RunRecovery {
     public RecoverableRun load(Path encryptedJournal,KeyProvider keys)throws IOException {
         var replay=new Replay();var result=JournalFrameFile.scan(encryptedJournal,keys,replay::accept);
         if(replay.binding==null||result.frameCount()==0)throw new IOException("Kurtarma günlüğünün başlangıç kaydı eksik.");
-        return new RecoverableRun(replay.binding,replay.machine.state(),replay.decisions,replay.allocations,replay.mappings,replay.before,replay.after,result.frameCount(),result.lastHash());
+        return new RecoverableRun(replay.binding,replay.machine.state(),replay.decisions,replay.allocations,replay.mappings,replay.fixed,replay.before,replay.after,result.frameCount(),result.lastHash());
     }
     /**
      * Doğrulama sırasında yalnız sınırlı kayıt kapsamını, anahtarları ve kolon özetlerini biriktirir.
@@ -32,6 +32,7 @@ public final class RunRecovery {
         private final Map<SourceRowId,RowDecision> decisions=new LinkedHashMap<>();
         private final Map<SourceRowId,AllocationResult> allocations=new LinkedHashMap<>();
         private final Map<SourceRowId,KeyMapping> mappings=new LinkedHashMap<>();
+        private final Map<SourceRowId,KeyMapping> fixed=new LinkedHashMap<>();
         private final Map<SourceRowId,RecoveryImage> before=new LinkedHashMap<>(),after=new LinkedHashMap<>();
         void accept(JournalContext context,byte[] bytes)throws IOException {
             var event=codec.decode(bytes);
@@ -42,6 +43,7 @@ public final class RunRecovery {
             if(binding==null||event instanceof RunEvent.Header)throw invalid();machine.check(event).run();
             if(event instanceof RunEvent.Decisions group)group.rows().forEach(row->decisions.put(row.source(),row));
             else if(event instanceof RunEvent.Allocation allocation)allocations.put(allocation.allocation().source(),allocation.allocation());
+            else if(event instanceof RunEvent.FixedMapping item)fixed.put(item.mapping().source(),item.mapping());
             else if(event instanceof RunEvent.BeforeImage image)before.put(image.source(),RecoveryImage.from(image.target(),image.values()));
             else if(event instanceof RunEvent.RowResult result){mappings.put(result.mapping().source(),result.mapping());after.put(result.mapping().source(),RecoveryImage.from(result.mapping().target(),result.values()));}
         }

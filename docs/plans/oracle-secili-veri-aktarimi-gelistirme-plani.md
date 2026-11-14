@@ -234,11 +234,11 @@ Uygulama kararı: RecoverableRun ön/son görüntülerde kolon başına tipli ö
 
 **Interfaces:** `SqlClientCapabilities.check(ExecutionPlan plan, MetadataSnapshot metadata): CapabilityReport`. `SqlScriptRenderer.render(ExecutionPlan plan, KeyMappingStore fixedMappings, VerifiedPackage source): ScriptArtifact`. `SqlClientRunner.run(ClientExecutable client, ScriptArtifact script, RunJournal journal): ApplyResult`.
 
-- [ ] `rejectsLobsIdentityAndKeyChangingTriggers`, `rejectsCycles`, `handlesQuotesAmpersandsAndUnicode`, `failsOnChangedTarget`, `rollsBackOnIntermediateBlockFailure`, `sp2ErrorPreventsCommit`, `missingReadyMarkerPreventsCommit`, `doesNotReapplyCompletedInsertPlan` senaryolarını yaz.
-- [ ] Sadece doğrulanmış skaler tipleri destekle. Oracle literal üretiminde açık format ve NLS bağımsız gösterim kullan. SQL*Plus substitution'ı kapat. Statement ve literal byte sınırlarını doğrula.
-- [ ] Sequence anahtarlarını hedefte ayır ve mapping'i durable kaydet. Betiğe özel anahtar veya parola koyma. Tek oturum, SERIALIZABLE, ön kontrol, kilit ve rollback davranışını tam özellikli yolla eşleştir. Betiğin kendi başına COMMIT veya başarılı EXIT çalıştırmasını engelle. Runner, SP2/ORA/PLS hatası yoksa, son kontroller geçerse ve hazır işareti doğrulanırsa journal'a durable kayıt yazdıktan sonra aynı oturuma COMMIT göndersin. Runner bağlantı kesintisini görev 9'daki durum kurallarıyla ele alsın.
-- [ ] `./mvnw.cmd -Psqlclient-it -Dit.test=SqlClientIT verify` çalıştır. Aynı planı ayrı fixture hedeflerinde SQL*Plus ve SQLcl ile uygula, sonuçları karşılaştır. İstemci yoksa destek doğrulanmış sayılmamalı.
-- [ ] Açık SQL dosyasının erişim ve saklama koşulunu, elle çalıştırmada journal/commit belirsizliğini belgeleyip commit et.
+- [x] `rejectsLobsIdentityAndKeyChangingTriggers`, `rejectsCycles`, `handlesQuotesAmpersandsAndUnicode`, `failsOnChangedTarget`, `rollsBackOnIntermediateBlockFailure`, `sp2ErrorPreventsCommit`, `missingReadyMarkerPreventsCommit`, `doesNotReapplyCompletedInsertPlan` senaryolarını yaz.
+- [x] Sadece doğrulanmış skaler tipleri destekle. Oracle literal üretiminde açık format ve NLS bağımsız gösterim kullan. SQL*Plus substitution'ı kapat. Statement ve literal byte sınırlarını doğrula.
+- [x] Sequence anahtarlarını hedefte ayır ve mapping'i durable kaydet. Betiğe özel anahtar veya parola koyma. Tek oturum, SERIALIZABLE, ön kontrol, kilit ve rollback davranışını tam özellikli yolla eşleştir. Betiğin kendi başına COMMIT veya başarılı EXIT çalıştırmasını engelle. Runner, SP2/ORA/PLS hatası yoksa, son kontroller geçerse ve hazır işareti doğrulanırsa journal'a durable kayıt yazdıktan sonra aynı oturuma COMMIT göndersin. Runner bağlantı kesintisini görev 9'daki durum kurallarıyla ele alsın.
+- [x] `./mvnw.cmd -Psqlclient-it -Dit.test=SqlClientIT verify` çalıştır. Aynı planı ayrı fixture hedeflerinde SQL*Plus ve SQLcl ile uygula, sonuçları karşılaştır. İstemci yoksa destek doğrulanmış sayılmamalı.
+- [x] Açık SQL dosyasının erişim ve saklama koşulunu, elle çalıştırmada journal/commit belirsizliğini belgeleyip commit et.
 
 ### Görev 11: Operatör akışı, dağıtım ve kabul
 

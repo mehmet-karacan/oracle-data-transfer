@@ -47,6 +47,12 @@ public sealed interface RunEvent {
      */
     record Allocation(AllocationResult allocation) implements RunEvent {public Allocation {Objects.requireNonNull(allocation);}}
     /**
+     * SQL yazımı öncesinde çözülen tam hedef anahtarını saklar. Yazım veya commit sonucu değildir.
+     * Date: 2026-11-14
+     * @author Mehmet KARACAN
+     */
+    record FixedMapping(KeyMapping mapping) implements RunEvent {public FixedMapping {Objects.requireNonNull(mapping);}}
+    /**
      * Kullanılacak mevcut hedef kaydın kilit altında doğrulanmış ön görüntüsünü saklar.
      * Date: 2026-11-14
      * @author Mehmet KARACAN

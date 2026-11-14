@@ -28,6 +28,7 @@ public final class KeyAllocator {
     /** Kaynağın bağımsız anahtarını bir kez ayırır. Bileşik FK parçaları referans dönüşümünde çözülür. */
     public AllocationResult allocate(SourceRowId source)throws SQLException {
         var decision=store.scope(source);var previous=store.allocation(source);if(previous.isPresent())return previous.get();
+        store.requireWritable();
         var definition=store.definition(source);var values=new LinkedHashMap<String,EncodedValue>();var pending=new LinkedHashSet<String>();
         if(decision.action()==DecisionAction.INSERT_NEW||decision.action()==DecisionAction.INSERT_PRESERVE)pending.addAll(OracleGeneratedColumns.forInsert(definition,store.table(source)));
         if(decision.action()==DecisionAction.UPDATE||decision.action()==DecisionAction.SKIP_REUSE) {

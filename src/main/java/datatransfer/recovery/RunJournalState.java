@@ -5,6 +5,7 @@ import datatransfer.conflict.TargetRowId;
 import datatransfer.decision.*;
 import datatransfer.mapping.AllocationResult;
 import datatransfer.mapping.MappingState;
+import datatransfer.mapping.KeyMapping;
 import datatransfer.model.*;
 import java.io.IOException;
 import java.util.*;
@@ -19,6 +20,7 @@ final class RunJournalState {
     private final RunBinding binding;
     private final Map<SourceRowId,RowDecision> decisions=new LinkedHashMap<>();
     private final Map<SourceRowId,AllocationResult> allocations=new HashMap<>();
+    private final Map<SourceRowId,KeyMapping> fixed=new HashMap<>();
     private final Map<SourceRowId,RecoveryImage> before=new HashMap<>();
     private final Set<SourceRowId> completed=new HashSet<>();
     private final Map<TableId,UpdateGeneration> generation=new HashMap<>();
@@ -51,11 +53,28 @@ final class RunJournalState {
             var row=active(image.source());if(row.target()==null||!row.target().equals(image.target())||before.containsKey(image.source())||completed.contains(image.source()))throw invalid();
             keyMatches(image.target(),image.values());var compact=RecoveryImage.from(image.target(),image.values());return ()->before.put(image.source(),compact);
         }
+        if(event instanceof RunEvent.FixedMapping item) {
+            var mapping=item.mapping();var row=active(mapping.source());var allocation=allocations.get(mapping.source());
+            if(allocation==null||allocations.size()!=activeCount||!completed.isEmpty()||fixed.containsKey(mapping.source())
+                ||mapping.state()!=MappingState.ALLOCATED||!binding.packageId().equals(mapping.packageId())||mapping.action()!=row.action()
+                ||row.target()!=null&&!row.target().equals(mapping.target())||!Collections.disjoint(allocation.pendingColumns(),mapping.referenceValues().keySet()))throw invalid();
+            keyMatches(mapping.target(),mapping.referenceValues());
+            for(var entry:allocation.values().entrySet()) {
+                var actual=mapping.referenceValues().get(entry.getKey());if(actual==null||!sameAllocated(entry.getValue(),actual))throw invalid();
+            }
+            return ()->fixed.put(mapping.source(),mapping);
+        }
         if(event instanceof RunEvent.RowResult result) {
             var mapping=result.mapping();var row=active(mapping.source());var allocation=allocations.get(mapping.source());
             if(allocation==null||completed.contains(mapping.source())||!binding.packageId().equals(mapping.packageId())||mapping.action()!=row.action()
                 ||mapping.state()!=(row.action()==DecisionAction.SKIP_REUSE?MappingState.REUSED:MappingState.WRITTEN)
                 ||row.target()!=null&&!row.target().equals(mapping.target()))throw invalid();
+            if(!fixed.isEmpty()) {
+                var expected=fixed.get(mapping.source());
+                if(fixed.size()!=activeCount||expected==null||!expected.target().table().equals(mapping.target().table())
+                    ||!expected.target().key().columns().equals(mapping.target().key().columns())||!expected.referenceValues().keySet().equals(mapping.referenceValues().keySet()))throw invalid();
+                for(var entry:expected.referenceValues().entrySet())if(!sameReference(entry.getValue(),mapping.referenceValues().get(entry.getKey())))throw invalid();
+            }
             keyMatches(mapping.target(),result.values());
             if(!result.values().keySet().containsAll(allocation.pendingColumns()))throw invalid();
             for(var entry:mapping.referenceValues().entrySet())if(!Objects.equals(result.values().get(entry.getKey()),entry.getValue()))throw invalid();
@@ -108,6 +127,11 @@ final class RunJournalState {
         if(expected.type()!=actual.type()||actual.value()==null)return false;
         if(expected.type()==OracleType.CHAR||expected.type()==OracleType.NCHAR)return expected.value().replaceFirst(" +$", "").equals(actual.value().replaceFirst(" +$", ""));
         return new OracleValue(expected.type(),expected.value()).equals(new OracleValue(actual.type(),actual.value()));
+    }
+    private boolean sameReference(EncodedValue expected,EncodedValue actual) {
+        if(expected.type()!=actual.type()||!Objects.equals(expected.zoneId(),actual.zoneId()))return false;
+        if(expected.value()==null)return actual.value()==null;
+        return sameAllocated(expected,actual);
     }
     private IOException invalid(){return new IOException("Günlük olayı karar kapsamına veya izinli işlem sırasına uymuyor.");}
 }

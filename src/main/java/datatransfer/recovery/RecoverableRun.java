@@ -16,14 +16,14 @@ public final class RecoverableRun {
     private final RunState recordedState;
     private final Map<SourceRowId,RowDecision> decisions;
     private final Map<SourceRowId,AllocationResult> allocations;
-    private final Map<SourceRowId,KeyMapping> mappings;
+    private final Map<SourceRowId,KeyMapping> mappings,fixedMappings;
     private final Map<SourceRowId,RecoveryImage> beforeImages,afterImages;
     private final long frameCount;
     private final String lastFrameHash;
     RecoverableRun(RunBinding binding,RunState recordedState,Map<SourceRowId,RowDecision> decisions,Map<SourceRowId,AllocationResult> allocations,
-        Map<SourceRowId,KeyMapping> mappings,Map<SourceRowId,RecoveryImage> beforeImages,Map<SourceRowId,RecoveryImage> afterImages,long frameCount,String lastFrameHash) {
+        Map<SourceRowId,KeyMapping> mappings,Map<SourceRowId,KeyMapping> fixedMappings,Map<SourceRowId,RecoveryImage> beforeImages,Map<SourceRowId,RecoveryImage> afterImages,long frameCount,String lastFrameHash) {
         this.binding=Objects.requireNonNull(binding);this.recordedState=Objects.requireNonNull(recordedState);
-        this.decisions=immutable(decisions);this.allocations=immutable(allocations);this.mappings=immutable(mappings);
+        this.decisions=immutable(decisions);this.allocations=immutable(allocations);this.mappings=immutable(mappings);this.fixedMappings=immutable(fixedMappings);
         this.beforeImages=immutable(beforeImages);this.afterImages=immutable(afterImages);this.frameCount=frameCount;this.lastFrameHash=lastFrameHash;
     }
     /** Günlüğün sabit paket, hedef ve plan bağlarını verir. */
@@ -38,6 +38,8 @@ public final class RecoverableRun {
     public Map<SourceRowId,AllocationResult> allocations(){return allocations;}
     /** Yalnız kalıcı sonuç olayı bulunan gerçek hedef eşlemelerini verir. */
     public Map<SourceRowId,KeyMapping> mappings(){return mappings;}
+    /** Yazım öncesinde sabitlenen hedefleri verir. Bunlar yazılmış veya commit edilmiş veri kanıtı değildir. */
+    public Map<SourceRowId,KeyMapping> fixedMappings(){return fixedMappings;}
     /** Önceki hedef değerlerinin karşılaştırma özetlerini verir. */
     public Map<SourceRowId,RecoveryImage> beforeImages(){return beforeImages;}
     /** Yazımdan sonra kaydedilmiş hedef değerlerinin karşılaştırma özetlerini verir. */

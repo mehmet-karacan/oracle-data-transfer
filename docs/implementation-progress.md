@@ -17,7 +17,7 @@ Kullanıcının bütün ürünü tamamlama talebi bu listeden izlenir. Her tamam
 | 8 | ID eşleme ve ilişki dönüşümü | Tamamlandı | Java 21 ile temiz -Poracle-it clean verify koşumunda 134 birim ve 127 canlı Oracle testi geçti |
 | 9 | Transaction ile uygulama ve doğrulama | Tamamlandı | Java 21 ile temiz -Poracle-it clean verify koşumunda 166 birim ve 167 canlı Oracle testi geçti |
 | 10 | Kesinti, journal ve uzlaştırma | Tamamlandı | Java 21 ile temiz -Poracle-it clean verify koşumunda 175 birim ve 180 canlı Oracle testi geçti |
-| 11 | SQL*Plus ve SQLcl yolu | Hazırlanıyor | SQLcl 26.2 ve yerel SQL*Plus 19.33 sürümleri doğrulandı. SQL*Plus sabit bağlantı sorgusu geçti. SQLcl açık stdin davranışı inceleniyor |
+| 11 | SQL*Plus ve SQLcl yolu | Tamamlandı | Temiz ayrı koşumlarda 194 birim, 73 SQL istemcisi ve 186 Oracle testi geçti. Commit ve push kaydı Git geçmişindedir |
 | 12 | Operatör akışı, dağıtım ve son kabul | Bekliyor | |
 
 Referanslar: [Tasarım](design/oracle-secili-veri-aktarimi-tasarim.md) ve [Geliştirme planı](plans/oracle-secili-veri-aktarimi-gelistirme-plani.md). Kullanıcının son listesi veri kodlamasını ayrı madde saydığı için bu tablodaki numaralar geliştirme planındaki görev numaralarından farklı olabilir.
@@ -136,3 +136,39 @@ Reconciler yalnız SELECT ile aynı hedef kimliğinde tek SCN gözlemi yapar. Ge
 Tam motorun karma INSERT, UPDATE ve SKIP_REUSE planı commit edildi fakat terminal günlük olayı hata verdi. Kurtarma belirsiz çalışma olarak yükledi ve mevcut hedefte sonraki durumu gözledi. Tam motor rollback yaptığında gerçek yeni ID eşlemelerinin hedefte bulunmaması önceki durumla birlikte doğrulandı. Her iki durumda da eski yerel claim tekrar alınamadı. Sonradan silinen çocuk nedeniyle karışık hedef belirsiz kaldı, günlükteki COMMITTED kaydı değiştirilmedi.
 
 Gözlem sonucu commit geçmişi veya otomatik yeniden uygulama izni değildir. Eski LOB içeriği yedeklenmez ve otomatik ters DML yoktur. Fiziksel ağ kesintisi, başka bilgisayarda tek uygulama, dosyanın tarihteki en uzun halinin kanıtı ve işletim sistemi güç kaybı kabulü yapılmış sayılmaz. Kullanım ve sınırlar [kurtarma rehberindedir](operations/recovery.md).
+
+## SQL istemcisi bileşenlerinin ara kanıtı
+
+SqlScriptRenderer bütün aktif kayıtların anahtar tahsislerini ister ve eşlemeleri salt okunur kopyaya sabitler. ScriptArtifact her işlemi doğrulanmış paketten gerektiğinde üretir. Açık veri dosyası oluşturmaz. Mevcut hedef kayıtları gerçek hedef anahtarı sırasıyla kilitlenir ve önizlemedeki değerlerle karşılaştırılır. Betik COMMIT veya başarılı EXIT komutu üretmez.
+
+2026-11-14 hedefli koşumlarda mevcut kayıt ön kontrolünün üç senaryosu, audit son kontrolünün bir senaryosu, karma eşleme ve hata geri almasının iki senaryosu, oturum kimliğinin sekiz senaryosu geçti. Her senaryo SQLPlus 19.33 ve SQLcl 26.2 üzerinde çalıştı. Üç ön kontrol testi önce test profilindeki eksik iş anahtarı nedeniyle durdu. Fixture'a gerçek unique iş anahtarı eklenince geçti. Ürünün doğrulanmış iş eşleşmesi kuralı değiştirilmedi.
+
+Karma plan mevcut parent kaydını yeniden kullandı, başka parent kaydını güncelledi ve üçüncüsü için yeni ID ayırdı. Bileşik çocuk PK ve torun FK değerleri gerçek hedef ID'lerine bağlandı. Mevcut hedef çocuk değişmedi. Sıfır kayıt etkileyen UPDATE hatasında istemci transaction işi geri alındı. Bunlar aynı fixture üzerinde ayrı rollback işlemleriyle yürütülen bileşen testleridir. Kalıcı commit yapan bütün ürün kabulünün yerine geçmez.
+
+UPDATE trigger'ının ilk ürettiği audit değeri okundu ve tipli içerik özetiyle sabitlendi. Aynı transaction içindeki sonraki UPDATE audit değerini değiştirince son kontrol reddetti. Rollback başlangıç değerini geri getirdi. Oturum kimliğinin altı alanından herhangi birinin farklı olması ve native oturumda schema değişmesi iki istemcide de reddedildi.
+
+SqlClientRunner, bütün sabit eşlemelerin kalıcı günlüğü, canlı metadata kontrollerinin tek akışta kullanımı, yerel tekrar uygulama kilidi ve READY_TO_COMMIT sonrasında gözetimli commit henüz tamamlanmadı. SQL istemcisi ile tam aktarım desteği bu kanıtlardan çıkarılamaz. Açık SQL dışa aktarımı ve operatör dağıtımı da beklemektedir. Ayrıntılar [SQL istemcisi rehberindedir](operations/sql-client-mode.md).
+
+2026-11-14 tarihinde Java 21 ile `-Psqlclient-it verify` toplu koşumunda 188 birim ve 40 canlı entegrasyon testi geçti. Hata veya atlama yoktur. Bu koşum SQL istemcisi paketini ve bütün birim testlerini kapsar. Bütün Oracle modüllerinin ayrı regresyon koşumu ve tamamlanmış yürütücünün kabulü değildir. Madde 11 henüz commit ve push ile kapatılmadı.
+
+## SQL yürütücüsünün ilk bütünleşme kanıtı
+
+FIXED_MAPPING olayı tam hedef anahtarını ve referans değerlerini veri yazımından önce kalıcı saklar. Kurtarma okuyucusu bu olayı yazılmış sonuçlardan ayırır. Yeni olay ve önceki bileşenlerle birlikte 2026-11-14 tarihinde 193 birim testi geçti. Bileşik anahtar değişimi, yinelenen veya yanlış kapsamdaki eşleme, eksik sabit eşlemeyle sonuç yazımı ve bekleyen audit alanları sınandı.
+
+SqlClientRunner gerçek SQL oturumunda SERIALIZABLE, kilit, unique ön kontrolü, DML, son görüntü kontrolü ve commit akışını birleştirdi. İlk hedefli koşumda iki istemci üzerinde toplam sekiz canlı senaryo geçti. Sonraki koşumda 18 canlı senaryo geçti. Bunlar gerçek commit, READY günlük hatasında rollback, değişmiş metadata, yeni ID çakışması, ara Oracle ve SP2 hatası, eksik işaret, commit yanıtı kaybı ve terminal günlük hatasını kapsar. Her test ayrı fixture kullanır.
+
+Gerçek commit yapıldıktan sonra uygulama sınırında yanıt hatası verildi. Sonuç COMMIT_UNKNOWN kaldı, ikinci commit veya rollback gönderilmedi. Terminal günlük yazımı başarısızken bilinen COMMITTED sonucu korundu. Kanal kapandıktan sonra rollback yanıtı alınamayan ara hatalar ROLLBACK_UNKNOWN olarak ayrıldı. Fiziksel ağ kesintisi testi yapılmış sayılmaz.
+
+Sonraki testte başarılı commit sonrasında istemci kapatma hatası sonucu örttü. İki istemcide de başarısız koşumla görülen bu hata düzeltildi. Genişletilmiş karma plan, ön görüntü değişimi, kalıcı eşleme dosyası hatası ve son görüntü değişimi koşumu devam etmektedir. Bu ara kanıt madde 11 kapanışı veya bütün ürün kabulü değildir.
+
+## SQL istemcisi toplu doğrulaması
+
+2026-11-14 tarihinde Java 21 ile temiz `-Psqlclient-it -DforkCount=2 clean verify` koşumunda 194 birim ve 73 canlı SQL istemcisi testi geçti. Hata veya atlama yoktur. İki test JVM'i birbirinden bağımsız rastgele fixture nesneleri kullandı. SQLPlus 19.33 ve SQLcl 26.2 üzerinde gözetimli commit, rollback, sabit eşleme günlüğü ve son görüntü kontrolleri birlikte çalıştı.
+
+Karma plan parent yeniden kullanımı, parent güncellemesi, yeni ID, bileşik çocuk anahtarı ve torun FK bağlantılarıyla commit edildi. Mevcut hedef çocuk korundu. Sabit eşleme günlüğü yazılamadığında veri yazılmadı. Değişen ön görüntü, native oturumdaki farklı schema ve son kontrolden önce değişen kayıt reddedildi. Aynı native oturumdaki commit edilmemiş unique çakışması görüldü. UPDATE audit üretimi gerçek trigger sonucuyla günlüğe kaydedildi ve uzlaştırıldı.
+
+Ardından 2026-11-14 tarihinde temiz `-Poracle-it -DforkCount=2 clean verify` koşumunda aynı 194 birim ve 186 canlı Oracle testi geçti. Hata veya atlama yoktur. Mevcut JDBC uygulama, şifreli günlük ve kurtarma akışları yeni sabit eşleme olayıyla birlikte doğrulandı. Açık SQL dışa aktarımı, operatör komutları ve taşınabilir dağıtım madde 12 kapsamındadır. Bu sonuç bütün ürünün son kabulü değildir.
+
+## DBA hazırlığı bekleyen kabul koşulları
+
+Kullanıcı 2026-11-14 tarihinde ayrı CREATE yetkisi olmayan test hesabının ve gerçek TCPS uç noktasının henüz bulunmadığını, DBA tarafından hazırlanacağını bildirdi. Mevcut test hesabı bu iki kabul koşulunu karşılamış sayılmaz. Yerel kabul ayarı şablonu Git dışında tutulur. Kullanıcı veya rol yetkileri ve sunucu ağ yapılandırması değiştirilmedi. Diğer geliştirme ve doğrulama işleri devam eder.

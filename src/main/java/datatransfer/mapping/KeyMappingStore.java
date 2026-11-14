@@ -12,13 +12,18 @@ import java.util.*;
  * @author Mehmet KARACAN
  */
 public final class KeyMappingStore {
-    private final ExecutionPlan plan;
+    private final ExecutionPlan plan;private final boolean readOnly;
     private final Map<TableId,TableProfile> definitions=new HashMap<>();
     private final Map<SourceRowId,AllocationResult> allocations=new LinkedHashMap<>();
     private final Map<SourceRowId,KeyMapping> mappings=new LinkedHashMap<>();
     private final Map<UniqueTuple,SourceRowId> occupied=new HashMap<>();
     /** Değişmez planı eşleme kapsamı olarak alır. Veritabanına veya dosyaya yazmaz. */
-    public KeyMappingStore(ExecutionPlan plan){this.plan=Objects.requireNonNull(plan);plan.profile().tables().forEach(t->definitions.put(t.table(),t));}
+    public KeyMappingStore(ExecutionPlan plan){this(plan,false);}
+    private KeyMappingStore(ExecutionPlan plan,boolean readOnly){this.plan=Objects.requireNonNull(plan);this.readOnly=readOnly;plan.profile().tables().forEach(t->definitions.put(t.table(),t));}
+    /** Ayrılmış değerleri ve eşlemeleri sonraki değişikliklerden bağımsız, salt okunur bir kopyaya sabitler. */
+    public KeyMappingStore readOnlySnapshot() {
+        var copy=new KeyMappingStore(plan,true);copy.allocations.putAll(allocations);copy.mappings.putAll(mappings);copy.occupied.putAll(occupied);return copy;
+    }
     /** Başka paket, hedef veya karar sürümünün eşleme deposunu kullanmasını engeller. */
     public void requirePlan(ExecutionPlan current) {
         if(!plan.hash().equals(current.hash())||!plan.packageId().equals(current.packageId())||!plan.preview().target().identity().equals(current.preview().target().identity()))throw new IllegalArgumentException("Eşleme deposu başka bir plana ait.");
@@ -33,6 +38,7 @@ public final class KeyMappingStore {
     public Optional<KeyMapping> mapping(SourceRowId source){scope(source);return Optional.ofNullable(mappings.get(source));}
     /** Doğrulanmış eşlemeyi kaydeder. Ayrılmış eşleme yalnız aynı değerlerle WRITTEN durumuna ilerleyebilir. */
     public void record(KeyMapping mapping) {
+        requireWritable();
         var decision=scope(mapping.source());var definition=definition(mapping.source());var table=table(mapping.source());
         if(!mapping.packageId().equals(plan.packageId())||mapping.action()!=decision.action()||!mapping.target().table().equals(definition.target())
             ||!mapping.target().key().columns().equals(definition.key().columns())||!mapping.referenceValues().keySet().equals(plan.keyRows().get(mapping.source()).values().keySet()))throw new IllegalArgumentException("Eşleme paket veya tablo kapsamıyla uyuşmuyor.");
@@ -76,9 +82,11 @@ public final class KeyMappingStore {
     TableProfile definition(SourceRowId source){scope(source);return definitions.get(source.table());}
     TableMetadata table(SourceRowId source){return plan.preview().target().tables().get(definition(source).target());}
     void allocate(AllocationResult allocation) {
+        requireWritable();
         scope(allocation.source());var previous=allocations.putIfAbsent(allocation.source(),allocation);
         if(previous!=null&&!previous.equals(allocation))throw new IllegalStateException("Kaydın bağımsız anahtarı yeniden ayrılamaz.");
     }
+    void requireWritable(){if(readOnly)throw new IllegalStateException("Sabitlenmiş anahtar eşlemesi değiştirilemez.");}
     KeyMapping find(SourceRowId source){return mappings.get(source);}
     static OracleValue canonical(EncodedValue value) {
         if(value==null||value.lob()!=null)throw new IllegalArgumentException("Referans değeri eksik veya skaler değil.");String text=value.value();

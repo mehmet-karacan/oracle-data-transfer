@@ -39,12 +39,17 @@ Her olay önce PS256 ile imzalanır. İmzalı içerik ayrı alıcı anahtarı i�
 | DECISIONS | Sıralı kayıt kararları |
 | STATE | İşlem aşaması |
 | ALLOCATION | Ayrılmış değerler ve INSERT sonucunu bekleyen kolonlar |
+| FIXED_MAPPING | SQL yazımından önce sabitlenmiş tam hedef anahtarı ve referans değerleri |
 | BEFORE_IMAGE | Mevcut hedefin anahtarı ve kontrol edilen kolon değerleri |
 | ROW_RESULT | Gerçek hedef eşlemesi ve doğrulanacak son değerler |
 
 JSON alanları kapalıdır. İç içe bilinmeyen alan, eksik alan, yinelenen alan, yanlış veri tipi, bozuk UTF-8 veya sınırı aşan olay reddedilir. NULL yalnız sözleşmenin izin verdiği alanlarda kabul edilir. LOB görüntüsü tip, uzunluk ve içerik özeti taşır. Önceki LOB içeriğinin otomatik geri yükleme yedeği değildir.
 
 Yeni günlük PREVIEWED aşamasındadır. Bütün kararlar sayı ve özet bakımından eşleşince DECIDED olabilir. APPLYING sonrasında etkin kayıtların tahsis ve sonuç olayları yazılır. UPDATE ve SKIP_REUSE ayrıca aynı hedefin ön görüntüsünü gerektirir. Sonuç eşlemesinin paket, kaynak, eylem ve hedef bağı kontrol edilir. Seçilmemiş kolonların değişmesi yalnız UPDATE için RunBinding içindeki açık audit izniyle kabul edilir. İzin kaynak ve hedef tablosuyla eşleşmeli, operatörün yazdığı kolonlarla ve referans değerleriyle kesişmemelidir. SKIP_REUSE bu izni kullanamaz.
+
+SQL yürütücüsü bütün bağımsız tahsislerden sonra her etkin kayıt için FIXED_MAPPING yazar. Bu olay ALLOCATED durumunu taşır ve türetilmiş bileşik anahtar parçalarını da kapsar. Anahtar dışı audit kolonları hâlâ üretim bekleyebilir fakat bekleyen kolon referans eşlemesinde bulunamaz. İlk sonuçtan sonra sabit eşleme eklenemez. Sabit eşleme yolu kullanıldıysa bütün etkin kayıtların eşlemeleri tamamlanmadan ROW_RESULT kabul edilmez. Gerçek sonuç aynı hedef ve referans değerlerine bağlı kalır. CHAR ve NCHAR dolgusu aynı anahtarın farklı yazımı olarak ele alınır.
+
+RecoverableRun.fixedMappings yazım öncesi eşlemeleri ayrı verir. Yalnız ROW_RESULT bulunan kayıtlar mappings ve afterImages alanlarında görünür. Sabit eşleme tek başına yazım veya commit kanıtı değildir. Önceki JDBC günlüklerinde FIXED_MAPPING bulunması gerekmez. Olay ailesini tanımayan eski okuyucu yeni olayı reddeder, sessizce atlamaz.
 
 Bütün etkin kayıtlar sonuçlanmadan READY_TO_COMMIT yazılamaz. Bu olay veritabanına commit göndermez. Yürütücü bütün planı ayrıca doğrulamalı ve kalıcı READY_TO_COMMIT dönüşünden sonra commit göndermelidir. COMMITTED veya ROLLED_BACK olayları yalnız ilgili veritabanı işleminin sonucu biliniyorsa yazılmalıdır. Commit sonucu bilinmiyorsa COMMIT_UNKNOWN gerekir. Günlük yazıcısı bu dış olayların gerçekten gerçekleştiğini kendi başına kanıtlayamaz.
 

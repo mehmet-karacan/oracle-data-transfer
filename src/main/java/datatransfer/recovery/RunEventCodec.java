@@ -21,7 +21,7 @@ import java.util.*;
  */
 final class RunEventCodec {
     private static final Map<String,Class<? extends RunEvent>> TYPES=Map.of("HEADER",RunEvent.Header.class,"DECISIONS",RunEvent.Decisions.class,
-        "STATE",RunEvent.State.class,"ALLOCATION",RunEvent.Allocation.class,"BEFORE_IMAGE",RunEvent.BeforeImage.class,"ROW_RESULT",RunEvent.RowResult.class);
+        "STATE",RunEvent.State.class,"ALLOCATION",RunEvent.Allocation.class,"FIXED_MAPPING",RunEvent.FixedMapping.class,"BEFORE_IMAGE",RunEvent.BeforeImage.class,"ROW_RESULT",RunEvent.RowResult.class);
     private static final Set<String> NULLABLE=Set.of("RowDecision.target","OracleValue.value","EncodedValue.value","EncodedValue.zoneId","EncodedValue.lob",
         "SourceDatabaseIdentity.containerName","TargetIdentity.containerName");
     private final JsonMapper mapper=JsonMapper.builder(JsonFactory.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
