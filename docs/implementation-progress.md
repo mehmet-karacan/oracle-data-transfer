@@ -12,7 +12,7 @@ Kullanıcının bütün ürünü tamamlama talebi bu listeden izlenir. Her tamam
 | 3 | Tutarlı seçili kayıt ve ilişki toplama | Tamamlandı | fe5874f commit ve push, Java 21 ile -Poracle-it clean verify, 39 birim ve 41 canlı Oracle testi geçti |
 | 4 | Kayıpsız veri tipleri ve maskeleme | Tamamlandı | edb8044 commit ve push, Java 21 ile -Poracle-it clean verify, 51 birim ve 54 canlı Oracle testi geçti |
 | 5 | İmzalı ve şifreli paket | Tamamlandı | Temiz Oracle koşumunda 79 birim ve 58 canlı Oracle testi geçti. Aynı üretim kodunda ek yinelenen çerçeve kontrolüyle 80 birim testi geçti |
-| 6 | Hedef karşılaştırması ve çakışma raporu | Bekliyor | |
+| 6 | Hedef karşılaştırması ve çakışma raporu | Tamamlandı | Java 21 ile -Poracle-it clean verify, 92 birim ve 73 canlı Oracle testi geçti |
 | 7 | Operatör kararları ve bağımlılık etkileri | Bekliyor | |
 | 8 | ID eşleme ve ilişki dönüşümü | Bekliyor | |
 | 9 | Transaction ile uygulama ve doğrulama | Bekliyor | |
@@ -54,3 +54,13 @@ VARCHAR2 BYTE taşması ve ulusal karakterlerin surrogate uzunluğu gerçek Orac
 `.odtp` sabit çerçeveli kapsayıcıdır, ZIP kullanmaz ve paket içinden dosya yolu almaz. Bütün kayıtlar ve LOB'lar doğrulanmadan `VerifiedPackage` verilmez. İndeksli okuma ve LOB akışı şifreli parça özetlerini tekrar kontrol eder. Zaman damgası korunarak yapılan içerik değişikliği de reddedildi. Gerçek Oracle dışa aktarımı, maskeleme, çok parçalı LOB, NULL/boş LOB, başarısız yazım ve mevcut dosyanın korunması test edildi. Yeni anahtar eklenmesi eski paketi bozmadı, eski özel anahtar kaldırılınca paket reddedildi.
 
 Kaynak seçimi, kodlama ve şifreli paket üretimi birlikte çalışır. Hedefte çakışma taraması, karar uygulaması ve veri yükleme henüz yoktur. Şifreli paket kabulü bunların tamamlandığı anlamına gelmez. Ayrıntılar [paket sözleşmesi](package-format.md) ve [anahtar yönetimi](operations/key-management.md) belgelerindedir.
+
+## Hedef önizleme maddesi kanıtı
+
+2026-11-14 tarihinde Java 21 ile temiz `-Poracle-it clean verify` koşumunda 92 birim ve 73 canlı Oracle testi geçti. Başarısız veya atlanan test yoktur. PK ve unique çakışmaları, açık iş anahtarı eşleşmesi, farklı anahtarların farklı hedefleri göstermesi ve farklı kaynakların aynı hedefe yönelmesi ayrılır. Yeni ID düşünülse de diğer unique çakışmaları raporda kalır.
+
+Hedef sorguları tek SCN üzerinden, bind parametreleriyle ve satır kilidi almadan çalışır. Birleşik anahtarlar, kısmi NULL unique tuple, tırnaklı kolonlar, bağımsız unique indeks, CHAR dolgusu ve NLS ayarından bağımsız binary anahtar karşılaştırması gerçek Oracle üzerinde doğrulandı. Diğer pseudo collation eşlemeleri Oracle kuralına göre birim testinde sınandı. Bunlar ayrı bir nonbinary collation veritabanı kabulü değildir.
+
+Şifreli paket ile maskeleme ve LOB karşılaştırması birlikte test edildi. Değişmiş paket, profil, hedef kimliği ve metadata reddedildi. SELECT sınırı gerçek JDBC bağlantısı üzerinde denetlendi ve sequence değeri tüketilmedi. Hedef ön görüntüleri için satır, kayıt ve toplam boyut sınırları uygulanır. Ayrı düşük yetkili hesap ve hacim kabulü halen son maddeye aittir.
+
+Karar dosyası, ilişki bağımlılıklarının karara göre değerlendirilmesi, ID üretimi, yükleme ve CLI henüz tamamlanmadı. Ayrıntılar [önizleme rehberindedir](conflict-preview.md).

@@ -8,9 +8,10 @@ import java.security.interfaces.*;
  * Date: 2026-11-14
  * @author Mehmet KARACAN
  */
-final class ArchiveTestKeys implements KeyProvider {
+public final class ArchiveTestKeys implements KeyProvider {
     private final KeyPair receiver,sender;
-    ArchiveTestKeys()throws GeneralSecurityException {
+    /** Oracle ve paket testlerinin ortak kullanacağı geçici anahtar çiftlerini oluşturur. */
+    public ArchiveTestKeys()throws GeneralSecurityException {
         var generator=KeyPairGenerator.getInstance("RSA");generator.initialize(3072);receiver=generator.generateKeyPair();sender=generator.generateKeyPair();
     }
     @Override public RecipientKey recipient(String id)throws GeneralSecurityException{require(id,"recipient");return new RecipientKey(id,(RSAPublicKey)receiver.getPublic());}
