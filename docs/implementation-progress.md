@@ -13,7 +13,7 @@ Kullanıcının bütün ürünü tamamlama talebi bu listeden izlenir. Her tamam
 | 4 | Kayıpsız veri tipleri ve maskeleme | Tamamlandı | edb8044 commit ve push, Java 21 ile -Poracle-it clean verify, 51 birim ve 54 canlı Oracle testi geçti |
 | 5 | İmzalı ve şifreli paket | Tamamlandı | Temiz Oracle koşumunda 79 birim ve 58 canlı Oracle testi geçti. Aynı üretim kodunda ek yinelenen çerçeve kontrolüyle 80 birim testi geçti |
 | 6 | Hedef karşılaştırması ve çakışma raporu | Tamamlandı | Java 21 ile -Poracle-it clean verify, 92 birim ve 73 canlı Oracle testi geçti |
-| 7 | Operatör kararları ve bağımlılık etkileri | Bekliyor | |
+| 7 | Operatör kararları ve bağımlılık etkileri | Tamamlandı | Java 21 ile temiz -Poracle-it clean verify koşumunda 126 birim ve 91 canlı Oracle testi geçti |
 | 8 | ID eşleme ve ilişki dönüşümü | Bekliyor | |
 | 9 | Transaction ile uygulama ve doğrulama | Bekliyor | |
 | 10 | Kesinti, journal ve uzlaştırma | Bekliyor | |
@@ -64,3 +64,13 @@ Hedef sorguları tek SCN üzerinden, bind parametreleriyle ve satır kilidi alma
 Şifreli paket ile maskeleme ve LOB karşılaştırması birlikte test edildi. Değişmiş paket, profil, hedef kimliği ve metadata reddedildi. SELECT sınırı gerçek JDBC bağlantısı üzerinde denetlendi ve sequence değeri tüketilmedi. Hedef ön görüntüleri için satır, kayıt ve toplam boyut sınırları uygulanır. Ayrı düşük yetkili hesap ve hacim kabulü halen son maddeye aittir.
 
 Karar dosyası, ilişki bağımlılıklarının karara göre değerlendirilmesi, ID üretimi, yükleme ve CLI henüz tamamlanmadı. Ayrıntılar [önizleme rehberindedir](conflict-preview.md).
+
+## Karar maddesi kanıtı
+
+2026-11-14 tarihinde temiz `-Poracle-it clean verify` koşumunda 126 birim ve 91 canlı Oracle testi geçti. Başarısız veya atlanan test yoktur. Kararların satır ön görüntüsü, SCN, hedef ve gelen referans kataloğuna bağlanması doğrulandı. Test hesabında DBA sözlük görünürlüğü vardır. Yetki reddi sarmalayıcısı ile kısmi keşfin unique anahtar güncellemesine izin vermediği de sınandı.
+
+Gerçek ve mantıksal ilişki grafiği, birleşik unique parent, kısmi NULL FK, açık dışlama ve paylaşılmış parent davranışları test edildi. CHAR uzunlukları farklı olan mantıksal ilişki Oracle JOIN sonucu ile karşılaştırıldı. Planlayıcı gerçek imzalı paket ve canlı önizleme üzerinden 14 senaryoda çalıştı. Aynı hedefe yönelen kaynaklar, açık yeni kayıt kararı, dışlanan parent, NULL izni, dış referanslı ve mantıksal parent anahtarları, eksik veya ek hedef FK ve kaynaklar arasındaki unique çakışmaları sınandı.
+
+Henüz üretilmemiş ortak parent anahtarı çocuk unique çakışmasını gizlemez. Kısmi NULL unique tuple denetlenir, yalnız bütün kolonları NULL olan tuple bu denetimden çıkarılır. Karar codec'i sürüm, kapalı alanlar, yinelenen alanlar, tipler, UTF-8, toplam byte ve satır sınırlarını doğrular. Karar akışı açık dosyaya yazılmaz.
+
+Bu kanıt değişmez karar planına aittir. Gerçek ID tahsisi, dönüşümden sonraki canlı çakışma kontrolü ve yazma sırası sekizinci maddede tamamlanacaktır. Şifreli journal, uygulama ve CLI henüz tamamlanmadı. Mevcut sınırlar [karar modelinde](decision-model.md) açıklanır.

@@ -174,15 +174,17 @@ Arayüzlerde kullanılan yardımcı tiplerin sahipliği de aşağıdaki şekilde
 
 ### Görev 6: Kararlar ve bağımlılık etkisi
 
-**Files:** `src/main/java/datatransfer/decision/DecisionPlanner.java`, `DependencyValidator.java`, `src/test/java/datatransfer/decision/DecisionPlannerTest.java`.
+**Files:** `src/main/java/datatransfer/decision/DecisionPlanner.java`, `DependencyValidator.java`, `DecisionCodec.java`, `ExecutionPlan.java`, `src/test/java/datatransfer/decision/DecisionPlannerIT.java`, `DecisionCodecTest.java`.
 
-**Interfaces:** `DecisionPlanner.build(Preview preview, DecisionSet decisions, Profile profile): ExecutionPlan`. `DependencyValidator.validate(ExecutionPlan plan): ValidationResult`.
+**Interfaces:** `DecisionPlanner.build(Preview preview, DecisionSet decisions, Profile profile, VerifiedPackage source): ExecutionPlan`. `DependencyValidator.validate(DependencyGraph graph, Map<SourceRowId, RowDecision> decisions): ValidationResult`. `DecisionCodec.write(DecisionSet decisions, OutputStream output, long maxBytes)` ve `read(InputStream input, long maxBytes): DecisionSet` yalnız akış dönüşümü yapar. Kalıcı karar akışı şifreli journal içinde saklanır.
 
-- [ ] `skipReuseRequiresVerifiedMatch`, `skipExcludeRecomputesDependencies`, `sharedParentIsNotBlindlyExcluded`, `nullOverwriteRequiresExplicitChoice`, `cannotUpdateReferencedKey`, `changedDecisionInvalidatesPlan` testlerini yaz.
-- [ ] Beş iç kararı uygula. UI'da atlamanın iki sonucunu açıkça göster. Çözülmemiş kayıt veya FK varken yürütülebilir plan üretme.
-- [ ] UPDATE kolon seçimini, FK değişikliği etkisini, hedef kimliği ve paket/profil/karar hash bağını uygula.
-- [ ] `./mvnw.cmd -Dtest=DecisionPlannerTest test` çalıştır. Yanlış hedef kimliğiyle karar planı kullanılamamalı.
-- [ ] Karar dosyası sürümünü ve doğrulama kurallarını belgeleyip commit et.
+Uygulama kararı: Eşleşmeyen kaynak satırların ilişki değerleri önizlemede bulunmadığından planlayıcı doğrulanmış paketi doğrudan tüketir. Bağımlılık doğrulaması plan oluşmadan çalışır. Bu nedenle doğrulayıcıya henüz üretilmemiş plan yerine grafik ve kararlar verilir.
+
+- [x] `skipReuseRequiresVerifiedMatch`, `skipExcludeRecomputesDependencies`, `sharedParentIsNotBlindlyExcluded`, `nullOverwriteRequiresExplicitChoice`, `cannotUpdateReferencedKey`, `changedDecisionInvalidatesPlan` davranışlarını birim ve canlı planlayıcı testlerinde doğrula.
+- [x] Beş iç kararı uygula. Atlamanın iki sonucunu karar sözleşmesinde ayır. Çözülmemiş kayıt veya FK varken plan üretme. Operatör arayüzündeki gösterim Görev 11 kapsamındadır.
+- [x] UPDATE kolon seçimini, FK değişikliği etkisini, hedef kimliği ve paket/profil/karar hash bağını uygula.
+- [x] `./mvnw.cmd -Poracle-it -Dit.test=DecisionPlannerIT verify` ve `./mvnw.cmd test` çalıştır. Yanlış hedef kimliğiyle karar planı kullanılamamalı. Sürüm, boyut, bozuk içerik ve karar akışı sınırlarını `DecisionCodecTest` ile doğrula.
+- [x] Karar dosyası sürümünü ve doğrulama kurallarını belgeleyip commit et.
 
 ### Görev 7: ID üretimi, referans dönüşümü ve döngüler
 

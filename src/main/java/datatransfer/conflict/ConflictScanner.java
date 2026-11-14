@@ -27,6 +27,7 @@ public final class ConflictScanner {
             throw new IllegalArgumentException("Önizleme için desteklenen hedef metadata gereklidir.");
         var inspector=new OracleMetadataReader();var hashes=new PreviewHashes();String metadataHash=hashes.metadata(metadata);
         requireMetadata(metadataHash,inspector.inspect(target,profile,MetadataSide.TARGET),hashes);
+        var referenceReader=new OracleReferenceReader();var references=referenceReader.inspect(target,metadata.tables().keySet());
         var definitions=new HashMap<TableId,TableProfile>();profile.tables().forEach(t->definitions.put(t.table(),t));
         var matches=new LinkedHashMap<SourceRowId,List<MatchCandidate>>();var differences=new LinkedHashMap<SourceRowId,List<ColumnDiff>>();
         var budget=new PreviewBudget(profile.limits(),SourceDatabaseIdentity.from(metadata.identity()));
@@ -43,9 +44,10 @@ public final class ConflictScanner {
                 differences.put(row.id(),List.copyOf(changes));
             });
             source.verifyUnchanged();requireMetadata(metadataHash,inspector.inspect(target,profile,MetadataSide.TARGET),hashes);
+            if(!references.equals(referenceReader.inspect(target,metadata.tables().keySet())))throw new IllegalArgumentException("Hedefe gelen referanslar önizleme sırasında değişti.");
             var resolved=new MatchResolver().resolveAll(matches);var rows=new LinkedHashMap<SourceRowId,RowPreview>();
             resolved.forEach((id,resolution)->rows.put(id,new RowPreview(resolution,differences.get(id))));
-            return new Preview(source.sha256(),hashes.profile(profile),metadataHash,metadata,reader.scn(),rows,approvedTriggerHashes);
+            return new Preview(source.sha256(),hashes.profile(profile),metadataHash,metadata,reader.scn(),rows,approvedTriggerHashes,references);
         }
     }
     private void requireMetadata(String expected,MetadataSnapshot actual,PreviewHashes hashes)throws IOException {

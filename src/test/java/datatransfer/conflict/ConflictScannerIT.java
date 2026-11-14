@@ -141,6 +141,14 @@ class ConflictScannerIT {
             fixture.connection().commit();fixture.awaitFlashbackReady("_CT");
         }
     }
+    @Test void includesIncomingReferencesFromTablesOutsideTheProfile()throws Exception {
+        fixture.createTable("_EXT_REF","ID NUMBER PRIMARY KEY,CODE VARCHAR2(30 CHAR),FOREIGN KEY(CODE) REFERENCES "+q("_CT")+"(CODE)");
+        try(var verified=new PackageVerifier().verify(archive,keys)) {
+            var preview=new ConflictScanner().preview(session,verified,profile,metadata());
+            var incoming=preview.references().incoming().get(fixture.table("_CT"));
+            assertTrue(incoming.stream().anyMatch(r->r.childTable().equals(fixture.table("_EXT_REF"))&&r.parentColumns().equals(List.of("CODE"))));
+        }
+    }
     private String q(String suffix){return fixture.qualified(fixture.table(suffix));}
     private long nextSequenceValue()throws Exception {
         try(var statement=fixture.connection().prepareStatement("SELECT LAST_NUMBER FROM ALL_SEQUENCES WHERE SEQUENCE_OWNER=? AND SEQUENCE_NAME=?")) {
