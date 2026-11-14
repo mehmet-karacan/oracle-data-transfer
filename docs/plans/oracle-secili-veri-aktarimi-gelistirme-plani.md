@@ -204,13 +204,15 @@ Uygulama kararı: Canlı metadata her satır için yeniden okunmaz. Tahsisçi ve
 
 **Files:** `src/main/java/datatransfer/recovery/EncryptedRunJournal.java`, `src/main/java/datatransfer/execution/ApplyEngine.java`, `TargetVerifier.java`, `src/test/java/datatransfer/execution/ApplyEngineIT.java`.
 
-**Interfaces:** `RunJournal.appendDurable(RunEvent event): void`. `ApplyEngine.apply(OracleSession target, ExecutionPlan plan, VerifiedPackage source, RunJournal journal): ApplyResult`. `TargetVerifier.verify(OracleSession target, ExecutionPlan plan, KeyMappingStore mappings): VerificationResult`.
+**Interfaces:** `RunJournal.appendDurable(RunEvent event): void`. `ApplyEngine.apply(OracleSession target, ExecutionPlan plan, VerifiedPackage source, RunJournal journal, LocalRunGuard guard): ApplyResult`. `TargetVerifier(session, plan).verify(TargetRow expected): Map<String, EncodedValue>`. Motor bütün son görüntülerin özetini ayrıca yeniden kontrol eder.
 
-- [ ] `rejectsChangedTargetAfterPreview`, `rollsBackOnUniqueRace`, `rollsBackOnUnexpectedAffectedRows`, `journalFailurePreventsCommit`, `verifiesLobsAndForeignKeys`, `doesNotIssueDdl` testlerini yaz.
-- [ ] Yerel işlem kilidi, şifreli journal ve durable yazım sözleşmesini uygula. PREVIEWED, DECIDED ve anahtar tahsis olaylarını hedef DML'den önce bağla.
-- [ ] SERIALIZABLE tek oturum, deterministik kilit sırası, 30 saniye kilit bekleme sınırı, snapshot yeniden kontrolü ve autocommit kapalı DML uygula. ORA-08177 ve ORA-00001 için otomatik tekrar yapma.
-- [ ] Commit öncesi gerçek anahtarlar, ön/son görüntüler ve READY_TO_COMMIT olayını kalıcı yaz. Hedef doğrulaması sonrası commit et. Onaylı yan etki politikası olmayan trigger için başlamadan dur.
-- [ ] `./mvnw.cmd -Poracle-it -Dit.test=ApplyEngineIT verify` çalıştır. Hata senaryolarında iş satırlarının ön durumu korunmalı. Sequence tüketiminin geri dönmediği ayrı assertion olmalı. Sonucu belgeleyip commit et.
+- [x] Önizleme sonrası değişim, gerçek unique yarışı, beklenmeyen satır sayısı, günlük hatası, LOB ve FK doğrulaması, ürün akışında DDL olmaması davranışlarını ApplyEngineIT ve bağlı canlı fixture testlerinde doğrula.
+- [x] Yerel işlem kilidi, şifreli journal ve durable yazım sözleşmesini uygula. PREVIEWED, DECIDED ve anahtar tahsis olaylarını hedef DML'den önce bağla.
+- [x] SERIALIZABLE tek oturum, deterministik kilit sırası, 30 saniye kilit bekleme sınırı, snapshot yeniden kontrolü ve autocommit kapalı DML uygula. ORA-08177 ve ORA-00001 için otomatik tekrar yapma.
+- [x] Commit öncesi gerçek anahtarlar, ön/son görüntüler ve READY_TO_COMMIT olayını kalıcı yaz. Hedef doğrulaması sonrası commit et. Onaylı yan etki politikası olmayan trigger için başlamadan dur.
+- [x] ApplyEngineIT hedefli koşumunu ve ardından temiz `./mvnw.cmd -Poracle-it clean verify` regresyonunu çalıştır. Hata senaryolarında iş satırlarının ön durumu korundu. Sequence tüketiminin geri dönmediği ayrı assertion ile doğrulandı. Sonucu belgeleyip commit et.
+
+Uygulama kararı: Yerel kilit yürütücüye açık parametre olarak verilir. Tek kayıt doğrulaması gerçek son değerleri döndürür, motor tam planın son görüntülerini ayrıca karşılaştırır. UPDATE trigger üretimi için ayrı `targetGeneratedOnUpdate` izni kullanılır. Tam regresyon 166 birim ve 167 canlı Oracle testiyle geçti. Ayrıntılı kanıt ve sınırlar ilerleme belgesindedir.
 
 ### Görev 9: Çökme, belirsiz commit ve yeniden çalıştırma
 

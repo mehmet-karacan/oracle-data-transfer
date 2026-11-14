@@ -7,7 +7,12 @@ package datatransfer.model;
  * @author Mehmet KARACAN
  */
 public record ColumnRule(String name, OracleType type, boolean nullable, boolean included, boolean masked, boolean unique,OracleValue maskValue,
-    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT) boolean targetGenerated) {
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT) boolean targetGenerated,
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT) boolean targetGeneratedOnUpdate) {
+    /** Önceki INSERT üretim iznine kendiliğinden UPDATE izni eklemez. */
+    public ColumnRule(String name,OracleType type,boolean nullable,boolean included,boolean masked,boolean unique,OracleValue maskValue,boolean targetGenerated) {
+        this(name,type,nullable,included,masked,unique,maskValue,targetGenerated,false);
+    }
     /** Önceki profillerin kolonlarını hedefte üretilen olarak işaretlemeden korur. */
     public ColumnRule(String name,OracleType type,boolean nullable,boolean included,boolean masked,boolean unique,OracleValue maskValue) {
         this(name,type,nullable,included,masked,unique,maskValue,false);

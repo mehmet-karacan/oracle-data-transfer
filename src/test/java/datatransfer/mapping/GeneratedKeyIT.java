@@ -6,6 +6,8 @@ import datatransfer.archive.*;
 import datatransfer.selection.SelectionPlanner;
 import datatransfer.conflict.*;
 import datatransfer.decision.*;
+import datatransfer.execution.*;
+import datatransfer.recovery.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.*;
@@ -16,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Oracle Data Transfer identity ve trigger anahtarlarını gerçek RETURNING ve geçici LOB locator ile sınar.
- * INSERT işlemlerini her test sonunda geri alır. Oluşturulan fixture nesnelerini kendisi temizler.
+ * Bileşen yazımlarını geri alır. Motorun commit testinden sonra yalnız kendi fixture kayıtlarını temizler.
  * Date: 2026-11-14
  * @author Mehmet KARACAN
  */
@@ -48,11 +50,11 @@ class GeneratedKeyIT {
             catch(InvocationTargetException error){throw error.getCause();}
         });session=new OracleSession(connection);
         String fields="CODE VARCHAR2(30 CHAR) NOT NULL UNIQUE,B BLOB,C CLOB,N NCLOB";
-        fixture.createTable("_SI","ID NUMBER PRIMARY KEY,"+fields);fixture.createTable("_TI","ID NUMBER GENERATED ALWAYS AS IDENTITY (START WITH 100) PRIMARY KEY,"+fields);
-        fixture.createTable("_SG","ID NUMBER PRIMARY KEY,"+fields);fixture.createTable("_TG","ID NUMBER PRIMARY KEY,"+fields);fixture.createSequence("_GSQ");fixture.createSequence("_CSQ");
+        fixture.createTable("_SI","ID NUMBER PRIMARY KEY,"+fields);fixture.createTableWithImmediateSegments("_TI","ID NUMBER GENERATED ALWAYS AS IDENTITY (START WITH 100) PRIMARY KEY,"+fields);
+        fixture.createTable("_SG","ID NUMBER PRIMARY KEY,"+fields);fixture.createTableWithImmediateSegments("_TG","ID NUMBER PRIMARY KEY,"+fields);fixture.createSequence("_GSQ");fixture.createSequence("_CSQ");
         fixture.createTrigger("_TRG","BEFORE INSERT ON "+q("_TG")+" FOR EACH ROW BEGIN :NEW.ID := "+q("_GSQ")+".NEXTVAL + 1000; END;");
         fixture.createTable("_SC","ID NUMBER PRIMARY KEY,P_ID NUMBER NOT NULL,FOREIGN KEY(P_ID) REFERENCES "+q("_SI")+"(ID)");
-        fixture.createTable("_TC","ID NUMBER PRIMARY KEY,P_ID NUMBER NOT NULL,FOREIGN KEY(P_ID) REFERENCES "+q("_TI")+"(ID)");
+        fixture.createTableWithImmediateSegments("_TC","ID NUMBER PRIMARY KEY,P_ID NUMBER NOT NULL,FOREIGN KEY(P_ID) REFERENCES "+q("_TI")+"(ID)");
         fixture.execute("INSERT INTO "+q("_SI")+" VALUES(7,'I7',HEXTORAW('00FF0102'),TO_CLOB('Çağrı 😀'),TO_NCLOB(N'ş😀'))");
         fixture.execute("INSERT INTO "+q("_SG")+" VALUES(8,'G8',HEXTORAW('ABCD'),EMPTY_CLOB(),TO_NCLOB(N'ü'))");
         fixture.execute("INSERT INTO "+q("_SC")+" VALUES(17,7)");fixture.connection().commit();
@@ -98,6 +100,19 @@ class GeneratedKeyIT {
         var failure=assertThrows(PlanValidationException.class,()->new OracleInsertWriter(session).insert(row,store,verified));
         assertTrue(failure.issues().stream().anyMatch(i->i.code().equals("MAPPED_UNIQUE_COLLISION")));assertTrue(locators.isEmpty());
         assertThrows(IllegalStateException.class,()->store.require(id("_SI")));
+    }
+    @Test void applyEngineCommitsIdentityTriggerAndLobsWithTheirActualReferences()throws Exception {
+        var binding=RunBinding.from(UUID.randomUUID(),plan);var keys=new ArchiveTestKeys();
+        try(var target=new OracleTestFixture();var guard=LocalRunGuard.acquire(directory.resolve("apply-claims"),binding);
+            var journal=EncryptedRunJournal.create(directory.resolve("generated.odtj"),binding,keys.recipient("recipient"),keys.signing("sender"))) {
+            var result=new ApplyEngine().apply(new OracleSession(target.connection()),plan,verified,journal,guard);
+            assertEquals(ApplyOutcome.COMMITTED,result.outcome(),result.failureCode());assertEquals(RunState.COMMITTED,journal.state());
+            assertLobs("_TI","I7",new byte[]{0,(byte)255,1,2},"Çağrı 😀","ş😀");assertLobs("_TG","G8",new byte[]{(byte)0xab,(byte)0xcd},"","ü");
+            try(var query=fixture.connection().prepareStatement("SELECT COUNT(*) FROM "+q("_TC")+" C JOIN "+q("_TI")+" P ON C.P_ID=P.ID WHERE P.ID>=100");var rows=query.executeQuery()){assertTrue(rows.next());assertEquals(1,rows.getInt(1));}
+            try(var query=fixture.connection().prepareStatement("SELECT ID FROM "+q("_TG")+" WHERE CODE='G8'");var rows=query.executeQuery()){assertTrue(rows.next());assertTrue(rows.getInt(1)>=1100);}
+        }finally {
+            fixture.connection().rollback();fixture.execute("DELETE FROM "+q("_TC"));fixture.execute("DELETE FROM "+q("_TI"));fixture.execute("DELETE FROM "+q("_TG"));fixture.connection().commit();
+        }
     }
     private void assertFreedLocators(int count) {
         assertEquals(count,locators.size());

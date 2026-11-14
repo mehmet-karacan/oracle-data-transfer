@@ -25,6 +25,10 @@ public final class DecisionPlanner {
         for(var id:preview.rows().keySet())if(!decisions.containsKey(id))issue(issues,"DECISION_REQUIRED","Her paket kaydı için açık karar gereklidir.");
         for(var id:decisions.keySet())if(!preview.rows().containsKey(id))issue(issues,"UNKNOWN_DECISION","Karar paket dışında bir kayda ait.");
         require(issues);var definitions=new LinkedHashMap<TableId,TableProfile>();profile.tables().forEach(t->definitions.put(t.table(),t));
+        var updateTables=new HashSet<TableId>();decisions.values().stream().filter(d->d.action()==DecisionAction.UPDATE).forEach(d->updateTables.add(d.source().table()));
+        for(var table:updateTables)try{datatransfer.oracle.OracleUpdatePolicy.columns(profile,preview.target(),table);}
+            catch(IllegalArgumentException error){issue(issues,"UPDATE_GENERATED_POLICY","UPDATE trigger üretimi açık audit izniyle ve korunacak kolonlarla uyuşmuyor.");}
+        require(issues);
         var resolver=new MatchResolver();var matches=new LinkedHashMap<SourceRowId,MatchResolution>();var consumers=new LinkedHashMap<SourceRowId,List<MatchCandidate>>();
         for(var entry:preview.rows().entrySet()) {
             var id=entry.getKey();matches.put(id,resolver.resolve(id,entry.getValue().match().candidates()));

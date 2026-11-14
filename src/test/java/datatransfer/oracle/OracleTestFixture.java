@@ -48,8 +48,19 @@ public final class OracleTestFixture implements AutoCloseable {
 
     /** Tabloyu oluşturur. Temizleme kaydını yalnız başarılı DDL sonrasında ekler. */
     public void createTable(String suffix, String definition) throws SQLException {
+        createTable(suffix,definition,null);
+    }
+    /** SERIALIZABLE yazım testinin boş hedefini segmentleri hazır olarak oluşturur. Yalnız test DDL'idir. */
+    public void createTableWithImmediateSegments(String suffix,String definition)throws SQLException {
+        createTable(suffix,definition,true);
+    }
+    /** Ertelenmiş segment engelini sunucu varsayılanından bağımsız sınamak için boş test tablosu oluşturur. */
+    public void createTableWithDeferredSegments(String suffix,String definition)throws SQLException {
+        createTable(suffix,definition,false);
+    }
+    private void createTable(String suffix,String definition,Boolean immediate)throws SQLException {
         TableId id = table(suffix);
-        execute("CREATE TABLE " + qualified(id) + " (" + definition + ")");
+        execute("CREATE TABLE " + qualified(id) + " (" + definition + ")"+(immediate==null?"":immediate?" SEGMENT CREATION IMMEDIATE":" SEGMENT CREATION DEFERRED"));
         drops.push("DROP TABLE " + qualified(id) + " PURGE");
     }
     /** Test sequence nesnesini oluşturur ve kendi temizleme listesine ekler. */

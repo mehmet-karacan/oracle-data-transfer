@@ -51,7 +51,7 @@ public final class DecisionRules {
         var included=new HashSet<String>();definition.columns().stream().filter(ColumnRule::included).map(ColumnRule::name).forEach(included::add);
         for(String name:decision.updateColumns()) {
             var column=target.columns().get(name);
-            if(!included.contains(name)||!incoming.values().containsKey(name)||column==null||column.virtualColumn()||column.identity()||definition.columns().stream().anyMatch(c->c.name().equals(name)&&c.targetGenerated())) {
+            if(!included.contains(name)||!incoming.values().containsKey(name)||column==null||column.virtualColumn()||column.identity()||definition.columns().stream().anyMatch(c->c.name().equals(name)&&(c.targetGenerated()||c.targetGeneratedOnUpdate()))) {
                 issue(issues,"INVALID_UPDATE_COLUMN","Seçilen kolon taşınabilir ve hedefte yazılabilir olmalıdır.");continue;
             }
             if(protectedColumns.contains(name))issue(issues,"PROTECTED_UPDATE_COLUMN","PK, kayıt kimliği ve referans verilen unique anahtarlar güncellenemez.");

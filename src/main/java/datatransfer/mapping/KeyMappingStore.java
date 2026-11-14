@@ -29,6 +29,8 @@ public final class KeyMappingStore {
     public Map<SourceRowId,KeyMapping> snapshot(){return Collections.unmodifiableMap(new LinkedHashMap<>(mappings));}
     /** Tahsis sonucunu varsa döndürür. Aynı kayıtta yeniden sequence tüketilmesini önlemek için kullanılır. */
     public Optional<AllocationResult> allocation(SourceRowId source){scope(source);return Optional.ofNullable(allocations.get(source));}
+    /** Bilinen eşlemeyi kopya üretmeden verir. Yazıcının aynı kaydı ikinci kez işlemesini engellemekte kullanılır. */
+    public Optional<KeyMapping> mapping(SourceRowId source){scope(source);return Optional.ofNullable(mappings.get(source));}
     /** Doğrulanmış eşlemeyi kaydeder. Ayrılmış eşleme yalnız aynı değerlerle WRITTEN durumuna ilerleyebilir. */
     public void record(KeyMapping mapping) {
         var decision=scope(mapping.source());var definition=definition(mapping.source());var table=table(mapping.source());

@@ -79,7 +79,7 @@ public final class ProfileValidator {
         for (var column : table.columns()) {
             if (!validIdentifier(column.name()) || column.type() == null) add(issues, "INVALID_COLUMN", path + ".columns", "Kolon adı ve tipi gereklidir.");
             if (!column.masked() && column.maskValue()!=null) add(issues,"MASK_WITHOUT_POLICY",path+".columns","Maskeleme etkin değilken sabit maske değeri verilemez.");
-            if(column.targetGenerated()&&(!column.included()||column.masked()||isLob(column.type())))add(issues,"INVALID_GENERATED_COLUMN",path+".columns","Hedefte üretilecek kolon dahil edilmiş, maskesiz ve skaler olmalıdır.");
+            if((column.targetGenerated()||column.targetGeneratedOnUpdate())&&(!column.included()||column.masked()||isLob(column.type())))add(issues,"INVALID_GENERATED_COLUMN",path+".columns","Hedefte üretilecek kolon dahil edilmiş, maskesiz ve skaler olmalıdır.");
             if (column.masked()) {
                 if(!column.included())add(issues,"MASK_EXCLUDED_COLUMN",path+".columns","Dışlanan kolona maskeleme uygulanamaz.");
                 if(column.maskValue()!=null&&column.maskValue().type()!=column.type())add(issues,"MASK_TYPE",path+".columns","Maske tipi kolonla aynı olmalıdır.");

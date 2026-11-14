@@ -6,6 +6,8 @@ import datatransfer.archive.*;
 import datatransfer.selection.SelectionPlanner;
 import datatransfer.conflict.*;
 import datatransfer.decision.*;
+import datatransfer.execution.*;
+import datatransfer.recovery.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.*;
@@ -61,6 +63,22 @@ class DependencyOrderIT {
         fixture.execute("INSERT INTO "+q("_T")+" VALUES(9001,9002)");
         var failure=assertThrows(java.sql.SQLException.class,deferral::validate);assertEquals(2291,failure.getErrorCode());
     }
+    @Test void applyEngineCommitsTheDeferredCycleAfterFinalValidation()throws Exception {
+        setup(true,false,true);apply();
+        try(var query=fixture.connection().prepareStatement("SELECT COUNT(*) FROM "+q("_T")+" C JOIN "+q("_T")+" P ON C.P_ID=P.ID");var result=query.executeQuery()){assertTrue(result.next());assertEquals(2,result.getInt(1));}
+    }
+    @Test void applyEngineWaitsForRealIdentityBeforeWritingItsChild()throws Exception {
+        setup(false,true,false);apply();
+        try(var query=fixture.connection().prepareStatement("SELECT COUNT(*) FROM "+q("_T")+" C JOIN "+q("_T")+" P ON C.P_ID=P.ID WHERE P.P_ID IS NULL AND P.ID>=100");var result=query.executeQuery()){assertTrue(result.next());assertEquals(1,result.getInt(1));}
+    }
+    private void apply()throws Exception {
+        var binding=RunBinding.from(UUID.randomUUID(),plan);var keys=new ArchiveTestKeys();
+        try(var target=new OracleTestFixture();var guard=LocalRunGuard.acquire(directory.resolve("claims"),binding);
+            var journal=EncryptedRunJournal.create(directory.resolve("cycle.odtj"),binding,keys.recipient("recipient"),keys.signing("sender"))) {
+            var result=new ApplyEngine().apply(new OracleSession(target.connection()),plan,verified,journal,guard);
+            assertEquals(ApplyOutcome.COMMITTED,result.outcome(),result.failureCode());assertTrue(result.journalRecorded());assertEquals(RunState.COMMITTED,journal.state());
+        }
+    }
     private void setup(boolean deferrable,boolean identity,boolean cycle)throws Exception {
         setup(deferrable,identity,cycle,false);
     }
@@ -68,7 +86,7 @@ class DependencyOrderIT {
         fixture=new OracleTestFixture();session=new OracleSession(fixture.connection());
         if(generatedReference)fixture.createSequence("_ASQ");String referenced=generatedReference?"ALT":"ID";
         fixture.createTable("_S","ID NUMBER PRIMARY KEY,"+(generatedReference?"ALT NUMBER NOT NULL UNIQUE,":"")+"P_ID NUMBER,FOREIGN KEY(P_ID) REFERENCES "+q("_S")+"("+referenced+") DEFERRABLE INITIALLY DEFERRED");
-        fixture.createTable("_T","ID NUMBER "+(identity?"GENERATED ALWAYS AS IDENTITY (START WITH 100) ":"")+"PRIMARY KEY,"+(generatedReference?"ALT NUMBER DEFAULT "+q("_ASQ")+".NEXTVAL NOT NULL UNIQUE,":"")+"P_ID NUMBER,FOREIGN KEY(P_ID) REFERENCES "+q("_T")+"("+referenced+") "+(deferrable?"DEFERRABLE INITIALLY IMMEDIATE":"NOT DEFERRABLE"));
+        fixture.createTableWithImmediateSegments("_T","ID NUMBER "+(identity?"GENERATED ALWAYS AS IDENTITY (START WITH 100) ":"")+"PRIMARY KEY,"+(generatedReference?"ALT NUMBER DEFAULT "+q("_ASQ")+".NEXTVAL NOT NULL UNIQUE,":"")+"P_ID NUMBER,FOREIGN KEY(P_ID) REFERENCES "+q("_T")+"("+referenced+") "+(deferrable?"DEFERRABLE INITIALLY IMMEDIATE":"NOT DEFERRABLE"));
         fixture.createSequence("_SQ");fixture.execute("INSERT INTO "+q("_S")+" VALUES("+(generatedReference?"1,11,22":"1,"+(cycle?"2":"NULL"))+")");fixture.execute("INSERT INTO "+q("_S")+" VALUES("+(generatedReference?"2,22,11":"2,1")+")");fixture.connection().commit();
         fixture.awaitFlashbackReady("_S");fixture.awaitFlashbackReady("_T");
         var columns=new ArrayList<>(List.of(new ColumnRule("ID",OracleType.NUMBER,false,true,false,false),new ColumnRule("P_ID",OracleType.NUMBER,true,true,false,false)));

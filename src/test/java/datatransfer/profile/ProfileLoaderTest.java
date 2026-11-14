@@ -48,6 +48,14 @@ class ProfileLoaderTest {
         assertEquals(100000, profile.limits().maxRows());
         assertEquals(1073741824L, profile.limits().maxUncompressedBytes());
     }
+    @Test void updateGenerationIsOptionalButStrictlyBoolean() throws Exception {
+        assertFalse(loader.parse(sample()).tables().getFirst().columns().get(2).targetGeneratedOnUpdate());
+        for(String value:new String[]{"null","\"true\"","1","{}"}) {
+            var node=(ObjectNode)new ObjectMapper().readTree(sample());
+            ((ObjectNode)node.at("/tables/0/columns/2")).set("targetGeneratedOnUpdate",new ObjectMapper().readTree(value));
+            assertThrows(ProfileFormatException.class,()->loader.parse(node.toString()));
+        }
+    }
     @Test void rejectsRawSql() throws Exception {
         var node = (ObjectNode) new ObjectMapper().readTree(sample()); node.put("sql", "SELECT * FROM USERS");
         assertThrows(ProfileFormatException.class, () -> loader.parse(node.toString()));

@@ -15,7 +15,7 @@ Kullanıcının bütün ürünü tamamlama talebi bu listeden izlenir. Her tamam
 | 6 | Hedef karşılaştırması ve çakışma raporu | Tamamlandı | Java 21 ile -Poracle-it clean verify, 92 birim ve 73 canlı Oracle testi geçti |
 | 7 | Operatör kararları ve bağımlılık etkileri | Tamamlandı | Java 21 ile temiz -Poracle-it clean verify koşumunda 126 birim ve 91 canlı Oracle testi geçti |
 | 8 | ID eşleme ve ilişki dönüşümü | Tamamlandı | Java 21 ile temiz -Poracle-it clean verify koşumunda 134 birim ve 127 canlı Oracle testi geçti |
-| 9 | Transaction ile uygulama ve doğrulama | Bekliyor | |
+| 9 | Transaction ile uygulama ve doğrulama | Tamamlandı | Java 21 ile temiz -Poracle-it clean verify koşumunda 166 birim ve 167 canlı Oracle testi geçti |
 | 10 | Kesinti, journal ve uzlaştırma | Bekliyor | |
 | 11 | SQL*Plus ve SQLcl yolu | Bekliyor | |
 | 12 | Operatör akışı, dağıtım ve son kabul | Bekliyor | |
@@ -92,3 +92,37 @@ Dönüşmüş FK ve yeni ayrılmış ID nedeniyle oluşan gerçek PK ve unique �
 CHAR dolgusunun farklı olması aynı anahtarı değiştirmiş sayılmaz. Ayrılmış eşleme gerçek INSERT sonucuna geçerken bu durum doğrulandı. Gerçek parent kimliği değişirse koruma isteği yine reddedilir. Üretilen unique referans üzerinden döngü ve yeni bağımsız parçası olmayan birleşik anahtar engellendi.
 
 Bu kanıt eşleme ve tek kayıt INSERT bileşenlerine aittir. Bütün aktarım için transaction yöneticisi, UPDATE yürütücüsü, şifreli journal ve kesinti yönetimi sonraki maddelerdir. Büyük hacim ve iki oturumlu yarış kabulü henüz yapılmadı. Ayrıntılar [anahtar eşleme rehberindedir](key-mapping.md).
+
+## Uygulama maddesinin ara kanıtı
+
+`CurrentTargetReader` planın hedef kimliğini ve metadata özetini doğrular. Kaydı eski önizleme SCN değeriyle değil çağıranın transaction görüntüsünden okur. `lockAndVerify` yalnız plandaki UPDATE veya SKIP_REUSE ön görüntüsünü kabul eder. Seçilen değerler ve LOB özetleri değişmişse ya da kayıt silinmişse eski karar engellenir. Kilit, çağıran commit veya rollback yapana kadar korunur.
+
+2026-11-14 hedefli koşumda 134 birim ve 7 canlı Oracle testi geçti. Ayrı bağlantı, doğrulama kilidi tutulurken NOWAIT sorgusunda ORA-00054 aldı. İlk bağlantı rollback yaptıktan sonra ikinci bağlantı satırı kilitleyebildi. Plan dışında tablo veya anahtar şekli, sonradan değiştirilmiş ön görüntü ve autocommit açık oturum reddedildi.
+
+Bu bileşen SERIALIZABLE transaction başlatmaz, DML uygulamaz ve commit yapmaz. Yedi hedefli test bütün transaction maddesinin kabulü değildir.
+
+`OracleUpdateWriter` seçilmiş kolonları doğrulanmış paketten günceller. Hedef PK ve seçilmeyen değerler korunur. `TargetVerifier` yazım sonrasında skaler değerleri ve LOB özetlerini kontrol eder. Yazıcı commit veya rollback yapmaz. Ayrı Oracle oturumu commit edilmemiş güncellemeyi göremez. Değişmiş ön görüntü, paketten farklı değer, seçilmemiş kolon ve ikinci güncelleme reddedilir.
+
+Şifreli günlük, paket şifreleme alanından ayrı PS256 imzası ve RSA-OAEP-256 ile A256GCM kullanır. Çerçeveler çalışma kimliği, sıra ve önceki şifreli içerik özetiyle bağlanır. `force(true)` tamamlanmadan başarılı yazım bildirilmez. Eksik karar, yanlış karar özeti, eksik tahsis veya ön görüntü ve tamamlanmamış sonuçlar READY_TO_COMMIT aşamasına geçişi engeller. Yerel çalışma kaydı aynı paket, hedef ve planın başka çalışma kimliğiyle tekrar başlatılmasını engeller. Kapanış bu kaydı silmez.
+
+2026-11-14 tarihinde `test` koşumunda 160 birim testi geçti. Ardından `-Poracle-it -Dit.test=CurrentTargetReaderIT,OracleUpdateWriterIT verify` koşumunda aynı 160 birim ve 12 hedefli canlı Oracle testi geçti. Hata veya atlama yoktur. Gerçek UPDATE, BLOB, CLOB ve NCLOB son görüntüleri günlükle birlikte çalıştı. READY_TO_COMMIT sonrasında testin açık rollback işlemi eski skaler ve LOB değerlerini geri getirdi. Aynı yerel plan yeniden başlatılamadı.
+
+Bu kanıt bileşen entegrasyonudur. SERIALIZABLE başlatan bütün aktarım motoru, gerçek commit ve commit yanıtı kaybı, tam plan son doğrulaması ve kurtarma okuyucusu henüz tamamlanmadı. Günlük sonunun geçerli çerçeveler halinde silinmesi dış sabitleme kaydı olmadan saptanamaz. Yerel kayıt kaybı veya başka bilgisayarda tekrar çalıştırma için tek uygulama garantisi yoktur. Fiziksel elektrik kesintisi kabulü yapılmadı. Ayrıntılar [günlük sözleşmesindedir](journal-format.md).
+
+## Transaction motorunun ara kanıtı
+
+ApplyEngine ilk hedef SQL olarak SERIALIZABLE transaction başlatır. Önceden aktif transaction reddedilirse çağıranın işi rollback edilmez. Başlangıç komutu başarılı olduktan sonra statement kapanışı hata verirse motor kendi transaction işini geri alır. Bu ayrım önce başarısız testle, sonra düzeltmeyle doğrulandı.
+
+2026-11-14 birleşik hedefli koşumda 160 birim ve 40 canlı Oracle testi geçti. Hata veya atlama yoktur. Motor üzerinden INSERT, UPDATE, SKIP_REUSE, parent ID dönüşümü, gerçek identity ve trigger sonucu, BLOB/CLOB/NCLOB ve ertelenebilir kayıt döngüsü commit edildi. Mevcut hedef çocukları korundu. Aynı hedefe farklı kolon seçimleriyle giden kaynaklar kendi son görüntüleriyle doğrulandı.
+
+İkinci gerçek Oracle oturumu ön kontrolden sonra unique değeri aldı. Motorun transaction işi geri alındı, yarışmayı kazanan diğer oturumun kaydı korundu. Başlangıç SCN sonrasında değişen hedef de reddedildi. Günlük READY_TO_COMMIT yazımı başarısızken commit gönderilmedi. Son kontrol daha önce doğrulanmış kayıttaki sonraki değişikliği yakaladı.
+
+Gerçek commit başarılı olduktan sonra JDBC yanıtı hata olarak enjekte edildi. Motor COMMIT_UNKNOWN verdi, tekrar commit veya rollback çağırmadı. Ayrı oturum gerçek verinin commit edildiğini gördü. Commit yanıtı bilinirken terminal günlük yazımı başarısız olursa COMMITTED ve journalRecorded=false ayrıldı. Rollback yanıt kaybı ROLLBACK_UNKNOWN olarak kaldı. Bunlar JDBC sınırı testleridir, gerçek ağ kesintisi kabulü değildir.
+
+Boş ve ertelenmiş segmentli hedefte ilk SERIALIZABLE INSERT gerçek ORA-08177 üretti. OracleSegmentReadiness bu heap tablo engelini DML ve anahtar tahsisinden önce SELECT ile bildirir. Sonraki koşumda 160 birim ve 4 hedefli Oracle testi geçti. Segmenti hazır hedefe aktarım başarılı oldu, ertelenmiş hedef engellendi ve segmenti NO durumunda kaldı. Ürün DDL çalıştırmadı. Bölümlü depolama ve interval oluşturma bu ek kontrolün kapsamı değildir.
+
+UPDATE trigger üretim politikası `targetGeneratedOnUpdate` ile tamamlandı. Alan isteğe bağlıdır ve eski profillerde false kabul edilir. INSERT üretim izni UPDATE izni vermez. Anahtar, unique, eşleştirme ve ilişki kolonları bu audit iznini kullanamaz. Etkin UPDATE trigger üretimi ve gövde onayı ayrıca gerekir.
+
+2026-11-14 hedefli koşumda 166 birim ve 5 canlı Oracle testi geçti. Hata veya atlama yoktur. Gerçek trigger audit değerini 5 değerinden 6 değerine çıkarırken açık NULL kararı uygulandı. İzin verilmeyen üretim karar aşamasında durdu. Audit alanı operatörün UPDATE listesine alınamadı. Günlükte izin kaynak, hedef ve UPDATE eylemiyle sınırlandı. Sonraki gerçek UPDATE audit değerini yeniden değiştirince son görüntü kontrolü hatayı yakaladı ve test rollback ile ilk veriyi geri getirdi.
+
+2026-11-14 tarihinde Java 21 ile temiz `-Poracle-it clean verify` koşumunda 166 birim ve 167 canlı Oracle testi geçti. Hata veya atlama yoktur. Transaction motoru, güncelleme politikası ve şifreli günlük önceki bütün modüllerle birlikte doğrulandı. Bu koşum hacim, gerçek düşük yetkili hesap, TCPS veya SQL istemcisi kabulü değildir. Çalışan akış ve sonuç sözleşmesi [transaction rehberindedir](transaction-apply.md).

@@ -105,6 +105,11 @@
         "unique": {
           "type": "boolean"
         },
+        "targetGeneratedOnUpdate": {
+          "type": "boolean",
+          "default": false,
+          "description": "UPDATE trigger tarafından üretilen skaler audit kolonuna açık izin verir. Anahtar ve ilişki kolonlarında kullanılamaz. Author: Mehmet KARACAN. Date: 2026-11-14."
+        },
         "targetGenerated": {
           "type": "boolean",
           "default": false,

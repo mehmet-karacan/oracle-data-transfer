@@ -42,9 +42,11 @@ public final class ManifestCodec {
             String text=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString();
             var tree=mapper.readTree(text);if(tree==null||!tree.isObject()||!tree.has("profile"))throw invalid();
             profiles.parse(mapper.writeValueAsString(tree.get("profile")));
-            // Önceki profil baytları aynı anlamı korur. Yalnız bu yeni isteğe bağlı alan modele false olarak eklenir.
-            for(var table:tree.get("profile").get("tables"))for(var column:table.get("columns"))
+            // Önceki profil baytları aynı anlamı korur. İsteğe bağlı üretim izinleri eksikse false olur.
+            for(var table:tree.get("profile").get("tables"))for(var column:table.get("columns")) {
                 if(!column.has("targetGenerated"))((com.fasterxml.jackson.databind.node.ObjectNode)column).put("targetGenerated",false);
+                if(!column.has("targetGeneratedOnUpdate"))((com.fasterxml.jackson.databind.node.ObjectNode)column).put("targetGeneratedOnUpdate",false);
+            }
             var manifest=mapper.treeToValue(tree,PackageManifest.class);validate(manifest);return manifest;
         } catch(IOException|RuntimeException error){throw invalid();}
     }
