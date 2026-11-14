@@ -7,7 +7,7 @@ Date: 2026-11-14
 
 ApplyEngine doğrulanmış paket ve karar planını mevcut Oracle tablolarına tek SERIALIZABLE transaction içinde uygular. INSERT, seçili kolon UPDATE, mevcut kaydı kullanma, kaynak anahtarı koruma ve yeni anahtar üretimi aynı akışta birleşir. İşlem günlüğü ve yerel çalışma kaydı operatör bilgisayarındadır.
 
-Motor, açık UPDATE trigger üretim politikası ve tam Oracle regresyonu tamamlanmıştır. Temiz koşumda 166 birim ve 167 canlı Oracle testi geçti. Kesinti sonrası günlük yükleme ve uzlaştırma sonraki maddedir. Bu belge bütün ürünün sürüm kabulü değildir.
+Motor, açık UPDATE trigger üretim politikası ve tam Oracle regresyonu tamamlanmıştır. Bu maddenin temiz koşumunda 166 birim ve 167 canlı Oracle testi geçti. Sonraki maddede tamamlanan günlük yükleme ve uzlaştırma [kurtarma rehberindedir](operations/recovery.md). Bu belge bütün ürünün sürüm kabulü değildir.
 
 ## Oturum sahipliği ve çalışma sırası
 

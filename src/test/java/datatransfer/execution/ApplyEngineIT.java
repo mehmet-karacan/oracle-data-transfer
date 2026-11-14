@@ -200,6 +200,48 @@ class ApplyEngineIT {
             assertEquals(ApplyOutcome.ROLLED_BACK,result.outcome());assertTrue(monitor.updateExecuted);assertEquals(0,monitor.commits);assertBefore();
         }
     }
+    @Test void recoversMixedCommitWithoutTerminalRecordAndBlocksTheSameClaim()throws Exception {
+        Path path;
+        try(var target=new OracleTestFixture();var run=run()) {
+            path=directory.resolve(run.journal.binding().runId().toString()).resolve("run.odtj");
+            var result=new ApplyEngine().apply(new OracleSession(target.connection()),plan,verified,new FaultJournal(run.journal,RunState.COMMITTED),run.guard);
+            assertEquals(ApplyOutcome.COMMITTED,result.outcome());assertFalse(result.journalRecorded());assertEquals(RunState.READY_TO_COMMIT,run.journal.state());
+        }
+        var recovered=new RunRecovery().load(path,recoveryKeys);assertEquals(RunState.COMMIT_UNKNOWN,recovered.state());assertEquals(plan.rows().size(),recovered.mappings().size());
+        try(var reader=new OracleTestFixture()) {
+            var report=new Reconciler().inspect(new OracleSession(reader.connection()),recovered);
+            assertEquals(ReconciliationReport.Observation.OBSERVED_AFTER,report.observation(),report.toString());assertEquals(RunState.COMMIT_UNKNOWN,report.runState());
+        }
+        assertThrows(IOException.class,()->LocalRunGuard.acquire(path.getParent().resolve("claims"),recovered.binding()));assertAfter();
+    }
+    @Test void recoversMixedRollbackWithAbsentInsertsAndRequiresNewPlan()throws Exception {
+        Path path;
+        try(var target=new OracleTestFixture();var run=run()) {
+            path=directory.resolve(run.journal.binding().runId().toString()).resolve("run.odtj");
+            var result=new ApplyEngine().apply(new OracleSession(target.connection()),plan,verified,new FaultJournal(run.journal),run.guard);
+            assertEquals(ApplyOutcome.ROLLED_BACK,result.outcome());assertEquals(RunState.ROLLED_BACK,run.journal.state());
+        }
+        var recovered=new RunRecovery().load(path,recoveryKeys);assertEquals(RunState.ROLLED_BACK,recovered.state());
+        try(var reader=new OracleTestFixture()) {
+            var report=new Reconciler().inspect(new OracleSession(reader.connection()),recovered);
+            assertEquals(ReconciliationReport.Observation.OBSERVED_BEFORE,report.observation(),report.toString());assertEquals(RunState.ROLLED_BACK,report.runState());
+        }
+        assertThrows(IOException.class,()->LocalRunGuard.acquire(path.getParent().resolve("claims"),recovered.binding()));assertBefore();
+    }
+    @Test void partiallyChangedCommittedTargetRemainsUnresolved()throws Exception {
+        Path path;
+        try(var target=new OracleTestFixture();var run=run()) {
+            path=directory.resolve(run.journal.binding().runId().toString()).resolve("run.odtj");
+            assertEquals(ApplyOutcome.COMMITTED,new ApplyEngine().apply(new OracleSession(target.connection()),plan,verified,run.journal,run.guard).outcome());
+        }
+        fixture.execute("DELETE FROM "+q("_TC")+" WHERE CODE='C10'");fixture.connection().commit();
+        var recovered=new RunRecovery().load(path,recoveryKeys);
+        try(var reader=new OracleTestFixture()) {
+            var report=new Reconciler().inspect(new OracleSession(reader.connection()),recovered);
+            assertEquals(ReconciliationReport.Observation.AMBIGUOUS,report.observation());assertEquals(RunState.COMMITTED,report.runState());
+        }
+        assertEquals("2",scalar("SELECT COUNT(*) FROM "+q("_TP")));assertEquals("1",scalar("SELECT COUNT(*) FROM "+q("_TC")));
+    }
     private TableProfile definition(String source,String target,String sequence)throws Exception {
         var metadata=new OracleMetadataReader().inspectTable(new OracleSession(fixture.connection()),fixture.table(source)).orElseThrow();
         var columns=metadata.columns().values().stream().sorted(Comparator.comparingInt(ColumnMetadata::ordinal)).map(c->new ColumnRule(c.name(),new OracleCapabilities().supportedType(c).orElseThrow(),c.nullable(),true,false,false)).toList();

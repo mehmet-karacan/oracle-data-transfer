@@ -16,8 +16,8 @@ Kullanıcının bütün ürünü tamamlama talebi bu listeden izlenir. Her tamam
 | 7 | Operatör kararları ve bağımlılık etkileri | Tamamlandı | Java 21 ile temiz -Poracle-it clean verify koşumunda 126 birim ve 91 canlı Oracle testi geçti |
 | 8 | ID eşleme ve ilişki dönüşümü | Tamamlandı | Java 21 ile temiz -Poracle-it clean verify koşumunda 134 birim ve 127 canlı Oracle testi geçti |
 | 9 | Transaction ile uygulama ve doğrulama | Tamamlandı | Java 21 ile temiz -Poracle-it clean verify koşumunda 166 birim ve 167 canlı Oracle testi geçti |
-| 10 | Kesinti, journal ve uzlaştırma | Bekliyor | |
-| 11 | SQL*Plus ve SQLcl yolu | Bekliyor | |
+| 10 | Kesinti, journal ve uzlaştırma | Tamamlandı | Java 21 ile temiz -Poracle-it clean verify koşumunda 175 birim ve 180 canlı Oracle testi geçti |
+| 11 | SQL*Plus ve SQLcl yolu | Hazırlanıyor | SQLcl 26.2 ve yerel SQL*Plus 19.33 sürümleri doğrulandı. SQL*Plus sabit bağlantı sorgusu geçti. SQLcl açık stdin davranışı inceleniyor |
 | 12 | Operatör akışı, dağıtım ve son kabul | Bekliyor | |
 
 Referanslar: [Tasarım](design/oracle-secili-veri-aktarimi-tasarim.md) ve [Geliştirme planı](plans/oracle-secili-veri-aktarimi-gelistirme-plani.md). Kullanıcının son listesi veri kodlamasını ayrı madde saydığı için bu tablodaki numaralar geliştirme planındaki görev numaralarından farklı olabilir.
@@ -126,3 +126,13 @@ UPDATE trigger üretim politikası `targetGeneratedOnUpdate` ile tamamlandı. Al
 2026-11-14 hedefli koşumda 166 birim ve 5 canlı Oracle testi geçti. Hata veya atlama yoktur. Gerçek trigger audit değerini 5 değerinden 6 değerine çıkarırken açık NULL kararı uygulandı. İzin verilmeyen üretim karar aşamasında durdu. Audit alanı operatörün UPDATE listesine alınamadı. Günlükte izin kaynak, hedef ve UPDATE eylemiyle sınırlandı. Sonraki gerçek UPDATE audit değerini yeniden değiştirince son görüntü kontrolü hatayı yakaladı ve test rollback ile ilk veriyi geri getirdi.
 
 2026-11-14 tarihinde Java 21 ile temiz `-Poracle-it clean verify` koşumunda 166 birim ve 167 canlı Oracle testi geçti. Hata veya atlama yoktur. Transaction motoru, güncelleme politikası ve şifreli günlük önceki bütün modüllerle birlikte doğrulandı. Bu koşum hacim, gerçek düşük yetkili hesap, TCPS veya SQL istemcisi kabulü değildir. Çalışan akış ve sonuç sözleşmesi [transaction rehberindedir](transaction-apply.md).
+
+## Kesinti ve uzlaştırma maddesi kanıtı
+
+2026-11-14 tarihinde Java 21 ile temiz `-Poracle-it clean verify` koşumunda 175 birim ve 180 canlı Oracle testi geçti. Hata veya atlama yoktur. RunRecovery tam şifreli zinciri, karar kapsamını ve olay geçişlerini doğrular. Yanlış HEADER kimliği, yinelenen HEADER, geçersiz terminal olay ve kısmi son çerçeve reddedilir. READY_TO_COMMIT terminal kayıt yokken COMMIT_UNKNOWN olarak yorumlanır. APPLYING kendiliğinden geri alınmış sayılmaz.
+
+Reconciler yalnız SELECT ile aynı hedef kimliğinde tek SCN gözlemi yapar. Gerçek commit sonrasında JDBC yanıt hatası, gerçek rollback, açık ve commit edilmemiş UPDATE, sonradan değişmiş metin veya LOB, silinmiş hedef, eksik kolon ve yanlış hedef servis kimliği sınandı. İkinci oturum SCN alındıktan sonra kaydı değiştirse de gözlem aynı görüntüde kaldı. Ön ve son değerler aynıysa commit sonucu çıkarılmadı.
+
+Tam motorun karma INSERT, UPDATE ve SKIP_REUSE planı commit edildi fakat terminal günlük olayı hata verdi. Kurtarma belirsiz çalışma olarak yükledi ve mevcut hedefte sonraki durumu gözledi. Tam motor rollback yaptığında gerçek yeni ID eşlemelerinin hedefte bulunmaması önceki durumla birlikte doğrulandı. Her iki durumda da eski yerel claim tekrar alınamadı. Sonradan silinen çocuk nedeniyle karışık hedef belirsiz kaldı, günlükteki COMMITTED kaydı değiştirilmedi.
+
+Gözlem sonucu commit geçmişi veya otomatik yeniden uygulama izni değildir. Eski LOB içeriği yedeklenmez ve otomatik ters DML yoktur. Fiziksel ağ kesintisi, başka bilgisayarda tek uygulama, dosyanın tarihteki en uzun halinin kanıtı ve işletim sistemi güç kaybı kabulü yapılmış sayılmaz. Kullanım ve sınırlar [kurtarma rehberindedir](operations/recovery.md).

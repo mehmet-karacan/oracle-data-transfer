@@ -1,7 +1,6 @@
 package datatransfer.recovery;
 
 import datatransfer.codec.EncodedValue;
-import datatransfer.conflict.ColumnDiff;
 import datatransfer.conflict.TargetRowId;
 import datatransfer.decision.*;
 import datatransfer.mapping.AllocationResult;
@@ -20,7 +19,7 @@ final class RunJournalState {
     private final RunBinding binding;
     private final Map<SourceRowId,RowDecision> decisions=new LinkedHashMap<>();
     private final Map<SourceRowId,AllocationResult> allocations=new HashMap<>();
-    private final Map<SourceRowId,RunEvent.BeforeImage> before=new HashMap<>();
+    private final Map<SourceRowId,RecoveryImage> before=new HashMap<>();
     private final Set<SourceRowId> completed=new HashSet<>();
     private final Map<TableId,UpdateGeneration> generation=new HashMap<>();
     private RunState state=RunState.PREVIEWED;
@@ -50,7 +49,7 @@ final class RunJournalState {
         }
         if(event instanceof RunEvent.BeforeImage image) {
             var row=active(image.source());if(row.target()==null||!row.target().equals(image.target())||before.containsKey(image.source())||completed.contains(image.source()))throw invalid();
-            keyMatches(image.target(),image.values());return ()->before.put(image.source(),image);
+            keyMatches(image.target(),image.values());var compact=RecoveryImage.from(image.target(),image.values());return ()->before.put(image.source(),compact);
         }
         if(event instanceof RunEvent.RowResult result) {
             var mapping=result.mapping();var row=active(mapping.source());var allocation=allocations.get(mapping.source());
@@ -64,14 +63,15 @@ final class RunJournalState {
                 var actual=result.values().get(entry.getKey());if(actual==null||!sameAllocated(entry.getValue(),actual))throw invalid();
             }
             if(row.target()!=null) {
-                var image=before.get(mapping.source());if(image==null||!image.values().keySet().equals(result.values().keySet()))throw invalid();
+                var image=before.get(mapping.source());if(image==null||!image.columns().keySet().equals(result.values().keySet()))throw invalid();
                 Set<String> generated=Set.of();var policy=generation.get(mapping.source().table());
                 if(row.action()==DecisionAction.UPDATE&&policy!=null) {
-                    if(!policy.target().equals(mapping.target().table())||!image.values().keySet().containsAll(policy.columns())
+                    if(!policy.target().equals(mapping.target().table())||!image.columns().keySet().containsAll(policy.columns())
                         ||!Collections.disjoint(policy.columns(),mapping.referenceValues().keySet())||!Collections.disjoint(policy.columns(),row.updateColumns()))throw invalid();
                     generated=policy.columns();
                 }
-                for(String name:image.values().keySet())if(!row.updateColumns().contains(name)&&!generated.contains(name)&&ColumnDiff.between(row.target(),name,result.values().get(name),image.values().get(name)).isPresent())throw invalid();
+                var actual=RecoveryImage.from(mapping.target(),result.values());
+                for(String name:image.columns().keySet())if(!row.updateColumns().contains(name)&&!generated.contains(name)&&!image.columns().get(name).equals(actual.columns().get(name)))throw invalid();
             }
             return ()->{completed.add(mapping.source());before.remove(mapping.source());};
         }

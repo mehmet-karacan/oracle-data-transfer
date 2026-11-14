@@ -5,7 +5,7 @@ Date: 2026-11-14
 
 ## Amaç ve güncel kapsam
 
-İşlem günlüğü operatör kararlarını, bağımsız anahtar tahsislerini, gerçek hedef eşlemelerini ve ön/son görüntüleri operatör bilgisayarında şifreli saklar. Veritabanı transaction kaydı değildir. Günlük yazıcısı, dosya taşıma katmanı ve yerel çalışma kaydı uygulanmıştır. [Transaction motoru](transaction-apply.md) günlüğü gerçek uygulama akışında kullanır. Bütün kabul ve kesinti sonrası okuyucu geliştirme kapsamındadır.
+İşlem günlüğü operatör kararlarını, bağımsız anahtar tahsislerini, gerçek hedef eşlemelerini ve ön/son görüntüleri operatör bilgisayarında şifreli saklar. Veritabanı transaction kaydı değildir. Günlük yazıcısı, dosya taşıma katmanı ve yerel çalışma kaydı uygulanmıştır. [Transaction motoru](transaction-apply.md) günlüğü gerçek uygulama akışında kullanır. Kesinti sonrası okuyucu ve salt okunur uzlaştırma [kurtarma rehberinde](operations/recovery.md) açıklanır. Bütün ürün kabulü ayrı dağıtım maddesidir.
 
 ## Dosya sözleşmesi
 

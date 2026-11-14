@@ -220,11 +220,13 @@ Uygulama kararı: Yerel kilit yürütücüye açık parametre olarak verilir. Te
 
 **Interfaces:** `RunRecovery.load(Path encryptedJournal, KeyProvider keys): RecoverableRun`. `Reconciler.inspect(OracleSession target, RecoverableRun run): ReconciliationReport`. Rapor OBSERVED_BEFORE, OBSERVED_AFTER veya AMBIGUOUS olabilir, gözlenen son durum tek başına commit tarihçesinin kanıtı sayılmaz.
 
-- [ ] DML öncesi, DML sonrası, COMMIT gönderimi ve COMMIT yanıtı sonrası kesinti noktaları için test oluştur.
-- [ ] `doesNotRetryUnknownCommit`, `readyToCommitAfterCrashBecomesUnknown`, `doesNotAssumeApplyingWasRolledBack`, `requiresRepreviewAfterRollback`, `blocksCompletedLocalRun`, `keepsAmbiguousReconciliationUnresolved` testlerini yaz.
-- [ ] COMMIT_UNKNOWN geçişini ve salt okunur uzlaştırmayı uygula. Eşleme olmadan yeni ID üreterek devam etme. Journal kaybı veya başka bilgisayardan yeniden çalıştırma için güvence sınırını raporla.
-- [ ] `./mvnw.cmd -Poracle-it -Dit.test=RecoveryIT verify` çalıştır. Proxy veya bağlantı hata enjeksiyonuyla yanıt kaybını gerçekten üret, yalnız mock sonucuyla kabul verme.
-- [ ] Commit sonrası geri dönüşün ayrı plan gerektirdiğini işletim kılavuzuna yaz ve commit et.
+- [x] DML öncesi, DML sonrası, COMMIT gönderimi ve COMMIT yanıtı sonrası kesinti noktaları için test oluştur.
+- [x] Belirsiz commit için tekrar çalışmama, terminal olmayan READY_TO_COMMIT, açık APPLYING, rollback sonrası yeni plan, eski claim engeli ve belirsiz uzlaştırma davranışlarını RunRecoveryTest, LocalRunGuardTest, RecoveryIT ve ApplyEngineIT ile doğrula.
+- [x] COMMIT_UNKNOWN geçişini ve salt okunur uzlaştırmayı uygula. Eşleme olmadan yeni ID üreterek devam etme. Journal kaybı veya başka bilgisayardan yeniden çalıştırma için güvence sınırını raporla.
+- [x] RecoveryIT hedefli koşumlarını ve temiz `./mvnw.cmd -Poracle-it clean verify` regresyonunu çalıştır. Gerçek Oracle commit sonrasında JDBC yanıtı hata olarak enjekte edildi. Salt mock sonucu kabul kanıtı sayılmadı.
+- [x] Commit sonrası geri dönüşün ayrı plan gerektirdiğini işletim kılavuzuna yaz ve commit et.
+
+Uygulama kararı: RecoverableRun ön/son görüntülerde kolon başına tipli özet saklar, gerçek değerler şifreli günlükte kalır. Tam günlük taraması bitmeden sonuç verilmez. Reconciler gözlemi tek SCN üzerinden yapar ve günlük durumunu değiştirmez. Tam regresyon 175 birim ve 180 canlı Oracle testiyle geçti. Operatör komutları ve bütün ürün kabulü Görev 11 kapsamındadır.
 
 ### Görev 10: SQL*Plus ve SQLcl uyumluluk yolu
 
