@@ -94,6 +94,7 @@ public final class OracleCapabilities {
             if(!included.contains(column.name())&&!column.nullable()&&!column.virtualColumn()&&!column.identity()&&!hasDefault)add(issues,"REQUIRED_TARGET_COLUMN",path,"Dışlanan hedef kolon zorunlu ve varsayılansız.");
         }
         if(definition.key()==null||definition.idStrategy()==null)return;
+        try{OracleGeneratedColumns.forInsert(definition,table);}catch(IllegalArgumentException error){add(issues,"GENERATED_COLUMN_POLICY",path,"Hedefte üretilen kolonlar profil veya ID stratejisiyle uyuşmuyor.");}
         boolean generated=definition.key().columns().stream().anyMatch(name->table.columns().containsKey(name)&&table.columns().get(name).identity());
         boolean triggerWritesKey=table.triggers().stream().filter(TriggerMetadata::enabled).anyMatch(t->definition.key().columns().stream().anyMatch(t.writtenColumns()::contains));
         var strategy=definition.idStrategy();
@@ -105,6 +106,7 @@ public final class OracleCapabilities {
             var sequence=snapshot.sequences().get(strategy.sequence());
             if(sequence==null)add(issues,"SEQUENCE_NOT_VISIBLE",path,"Sequence erişimi doğrulanamadı.");
             else if(sequence.cycle())add(issues,"CYCLING_SEQUENCE",path,"Döngülü sequence çakışmasız anahtar üretimini garanti etmez.");
+            else if(sequence.scalable()||sequence.sharded()||sequence.sessionScoped())add(issues,"UNVERIFIED_SEQUENCE_MODE",path,"Scalable, sharded veya oturuma özel sequence bu aktarım sürümünde doğrulanmadı.");
         }
     }
 

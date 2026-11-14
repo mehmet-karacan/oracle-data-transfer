@@ -80,6 +80,12 @@ class DecisionPlannerIT {
             assertFailure("UNIQUE_COLLISION",()->new DecisionPlanner().build(preview,choices(preview,Map.of(parent,new RowDecision(parent,DecisionAction.INSERT_NEW,null,Set.of(),Set.of()))),profile,verified));
         }
     }
+    @Test void preservingAnUnusedIdStillRejectsUnchangedBusinessKeyCollision()throws Exception {
+        try(var verified=new PackageVerifier().verify(archive,keys)) {
+            var preview=preview(verified,profile);var parent=id(preview,"_SP","1");
+            assertFailure("PRESERVE_COLLISION",()->new DecisionPlanner().build(preview,choices(preview,Map.of(parent,new RowDecision(parent,DecisionAction.INSERT_PRESERVE,null,Set.of(),Set.of()))),profile,verified));
+        }
+    }
     @Test void changedDecisionInvalidatesPlanAndMissingChoicesAreRejected()throws Exception {
         try(var verified=new PackageVerifier().verify(archive,keys)) {
             var preview=preview(verified,profile);var decisions=choices(preview,Map.of());var plan=new DecisionPlanner().build(preview,decisions,profile,verified);

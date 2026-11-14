@@ -47,9 +47,13 @@ class DecisionRulesTest {
         assertTrue(check(MatchResolution.Status.AMBIGUOUS,excluded,incoming(null),Set.of()).valid());
         assertCode("UNEXPECTED_UPDATE_OPTIONS",check(MatchResolution.Status.AMBIGUOUS,new RowDecision(source,DecisionAction.SKIP_EXCLUDE,null,Set.of("NOTE"),Set.of()),incoming(null),Set.of()));
     }
-    @Test void preserveInsertRejectsExistingCandidatesAndNewIdRequiresGenerator() {
+    @Test void preserveRejectsStableKeyCollisionAndDefersOtherTuplesToPlanAnalysis() {
         var preserve=new RowDecision(source,DecisionAction.INSERT_PRESERVE,null,Set.of(),Set.of());
-        assertCode("PRESERVE_COLLISION",check(MatchResolution.Status.VERIFIED,preserve,incoming("new"),Set.of()));
+        var before=preview(MatchResolution.Status.VERIFIED);var candidate=before.match().candidates().getFirst();
+        var collision=new MatchCandidate(candidate.target(),new MatchRule(MatchRule.Kind.PRIMARY_KEY,"DST","PK_RECORD",List.of("ID")),candidate.preimage());
+        var sameKey=new RowPreview(new MatchResolution(source,MatchResolution.Status.UNVERIFIED,MatchResolution.Reason.NO_BUSINESS_MATCH,List.of(collision)),List.of());
+        assertCode("PRESERVE_COLLISION",rules.check(sameKey,incoming("new"),preserve,definition(),metadata(),Set.of()));
+        assertTrue(check(MatchResolution.Status.VERIFIED,preserve,incoming("new"),Set.of()).valid());
         assertTrue(check(MatchResolution.Status.NONE,preserve,incoming("new"),Set.of()).valid());
         var fresh=new RowDecision(source,DecisionAction.INSERT_NEW,null,Set.of(),Set.of());
         assertCode("NEW_ID_UNAVAILABLE",check(MatchResolution.Status.NONE,fresh,incoming("new"),Set.of()));

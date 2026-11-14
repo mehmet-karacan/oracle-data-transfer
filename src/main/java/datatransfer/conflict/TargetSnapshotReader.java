@@ -34,16 +34,22 @@ final class TargetSnapshotReader implements AutoCloseable {
         var columns=definition.columns().stream().filter(ColumnRule::included).map(ColumnRule::name).toList();
         if(!definition.target().equals(table.table())||!definition.table().equals(source.id().table())
             ||!source.values().keySet().equals(new HashSet<>(columns)))throw new IllegalArgumentException("Hedef okuma kapsamı profil ile uyuşmuyor.");
-        var values=new LinkedHashMap<String,EncodedValue>();
+        var values=new LinkedHashMap<String,EncodedValue>();var unmatchable=new HashSet<String>();
+        var generated=new HashSet<String>();definition.columns().stream().filter(ColumnRule::targetGenerated).forEach(c->generated.add(c.name()));
         for(String name:columns) {
             var column=table.columns().get(name);var value=source.values().get(name);
             try(var bind=codec.decode(value,column,session.connection(),lobs,limits.maxLobBytes())) {
                 values.put(name,normalize(value,column));
+            } catch(IllegalArgumentException error) {
+                if(!generated.contains(name))throw error;
+                // Bu değer hedefe yazılmayacak. Hedef tipine sığmayan kaynak değeri eşleşme adayı da olamaz.
+                values.put(name,value);unmatchable.add(name);
             }
         }
         var candidates=new ArrayList<MatchCandidate>();
         var images=new HashMap<TargetRowId,Map<String,EncodedValue>>();
         for(var rule:rules(definition,table)) {
+            if(!Collections.disjoint(rule.columns(),unmatchable))continue;
             if(rule.columns().stream().allMatch(name->values.get(name).value()==null))continue;
             var predicates=new ArrayList<String>();var parameters=new ArrayList<String>();
             for(String name:rule.columns()) {
@@ -105,16 +111,7 @@ final class TargetSnapshotReader implements AutoCloseable {
     }
     // Constraint kuralları pseudo collation için oturum NLS değerini değil sabit binary varyantını kullanır.
     static String constraintCollation(String name) {
-        if(name==null)return "BINARY";
-        switch(name) {
-            case "USING_NLS_COMP","USING_NLS_SORT","USING_NLS_SORT_CS":return "BINARY";
-            case "USING_NLS_COMP_CI":return "BINARY_CI";
-            case "USING_NLS_COMP_AI":return "BINARY_AI";
-            default:break;
-        }
-        if(name.startsWith("USING_"))throw new IllegalArgumentException("Pseudo collation kuralı doğrulanamıyor.");
-        if(!name.matches("[A-Z][A-Z0-9_]{0,127}"))throw new IllegalArgumentException("Kolon collation bilgisi geçersiz.");
-        return name;
+        return OracleKeyComparison.collation(name);
     }
     private boolean isText(OracleType type){return Set.of(OracleType.CHAR,OracleType.NCHAR,OracleType.VARCHAR2,OracleType.NVARCHAR2).contains(type);}
     private LobSink fingerprintSink(){return type->new FingerprintWrite();}

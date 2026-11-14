@@ -38,7 +38,8 @@ public final class ConflictScanner {
                 for(var candidate:reader.match(definition,table,row,source,profile.limits()))candidates.add(budget.account(candidate));
                 matches.put(row.id(),candidates);var seen=new HashSet<TargetRowId>();var changes=new ArrayList<ColumnDiff>();
                 for(var candidate:candidates)if(seen.add(candidate.target()))for(var entry:candidate.preimage().entrySet()) {
-                    var incoming=reader.normalize(row.values().get(entry.getKey()),table.columns().get(entry.getKey()));
+                    boolean generated=definition.columns().stream().anyMatch(c->c.name().equals(entry.getKey())&&c.targetGenerated());
+                    var incoming=generated?row.values().get(entry.getKey()):reader.normalize(row.values().get(entry.getKey()),table.columns().get(entry.getKey()));
                     ColumnDiff.between(candidate.target(),entry.getKey(),incoming,entry.getValue()).ifPresent(changes::add);
                 }
                 differences.put(row.id(),List.copyOf(changes));

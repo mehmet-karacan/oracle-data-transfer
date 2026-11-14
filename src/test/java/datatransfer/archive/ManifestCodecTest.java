@@ -30,6 +30,18 @@ class ManifestCodecTest {
         var manifest=sample();assertEquals(manifest,codec.decode(codec.encode(manifest)));
         assertEquals("chunks/00000000.jwe",manifest.chunks().getFirst().entryName());
     }
+    @Test void optionalGeneratedFlagDoesNotRelaxOtherRequiredManifestFields()throws Exception {
+        ObjectNode original=json.valueToTree(sample());assertFalse(original.at("/profile/tables/0/columns/0").has("targetGenerated"));
+        assertFalse(codec.decode(json.writeValueAsBytes(original)).profile().tables().getFirst().columns().getFirst().targetGenerated());
+        for(String change:List.of("flag-null","flag-string","profile-required","metadata-required")) {
+            var node=original.deepCopy();var column=(ObjectNode)node.at("/profile/tables/0/columns/0");
+            switch(change) {
+                case "flag-null"->column.putNull("targetGenerated");case "flag-string"->column.put("targetGenerated","false");
+                case "profile-required"->column.remove("included");case "metadata-required"->((ObjectNode)node.at("/tables/0/columns/ID")).remove("ordinal");
+            }
+            assertThrows(IOException.class,()->codec.decode(json.writeValueAsBytes(node)),change);
+        }
+    }
     @Test void rejectsWrongTotalsOrderKindsAndMetadata()throws Exception {
         for(String change:List.of("rowCount","payloadBytes","sequence","part","kind","metadata","profile","scn","schema")) {
             ObjectNode node=json.valueToTree(sample());

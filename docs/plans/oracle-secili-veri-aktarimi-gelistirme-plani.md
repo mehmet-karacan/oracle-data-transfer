@@ -188,15 +188,17 @@ Uygulama kararı: Eşleşmeyen kaynak satırların ilişki değerleri önizlemed
 
 ### Görev 7: ID üretimi, referans dönüşümü ve döngüler
 
-**Files:** `src/main/java/datatransfer/mapping/KeyMappingStore.java`, `KeyAllocator.java`, `ReferenceRewriter.java`, `DependencyOrder.java`, `src/test/java/datatransfer/mapping/KeyMappingIT.java`.
+**Files:** `src/main/java/datatransfer/mapping/KeyMappingStore.java`, `KeyAllocator.java`, `ReferenceRewriter.java`, `OracleInsertWriter.java`, `DependencyOrder.java`, `ConstraintDeferral.java`, `src/test/java/datatransfer/mapping/KeyMappingIT.java`, `GeneratedKeyIT.java`, `DependencyOrderIT.java`.
 
-**Interfaces:** `KeyAllocator.allocate(OracleSession target, PlannedInsert row, KeyMappingStore mappings): AllocationResult`. Sonradan üretilen anahtar için AllocationResult PENDING_RETURNING olabilir. `KeyMappingStore.record(KeyMapping mapping): void`. `ReferenceRewriter.rewrite(RowEnvelope row, KeyMappingStore mappings): TargetRow`. `DependencyOrder.order(ExecutionPlan plan): OrderedOperations`.
+**Interfaces:** `KeyMappingStore(ExecutionPlan plan)` kapsamı sabitler. `KeyAllocator(OracleSession target, KeyMappingStore mappings)` canlı metadata denetimini yapar. `KeyAllocator.allocate(SourceRowId source): AllocationResult` bağımsız değerleri ayırır. Sonradan üretilen kolonlar `AllocationResult.pendingColumns` içinde bekler. `KeyMappingStore.record(KeyMapping mapping): void`. `ReferenceRewriter.rewrite(RowEnvelope row, KeyMappingStore mappings): TargetRow`. `OracleInsertWriter.insert(TargetRow row, KeyMappingStore mappings, LobSource source): TargetRow` tek INSERT sonucunu döndürür ve eşlemeyi kaydeder. `DependencyOrder.order(ExecutionPlan plan): OrderedOperations`. `ConstraintDeferral.defer()` ve `validate()` yalnız belirlenmiş mevcut FK'ların transaction içindeki zamanını değiştirir.
 
-- [ ] `remapsAllChildren`, `remapsCompositePrimaryAndForeignKeys`, `mapsReferencedUniqueTuple`, `usesActualTriggerGeneratedId`, `blocksUnallocatableCompositeKey`, `supportsOnlyPreallocatableDeferrableCycles` testlerini yaz.
-- [ ] Sequence tahsisini ve PRESERVE denetimini uygula. Identity/trigger satırlarında gerçek RETURNING sonucunu kaydet. Bu kayıtlar için JDBC batch kullanma. `returnsGeneratedKeyWithTemporaryLobBind` testiyle JDBC geçici LOB locator yolunu gerçek Oracle'da doğrula. Geçici LOB kaynaklarını finally bloğunda serbest bırak. Desteklenmeyen kombinasyonda EMPTY_BLOB ve ikinci UPDATE yoluna geçme.
-- [ ] Satır grafiği ve döngü gruplarını hesapla. Desteklenen döngülerin anahtarlarını önce ayır, yalnız mevcut ilgili deferrable constraint'leri ertele.
-- [ ] `./mvnw.cmd -Poracle-it -Dit.test=KeyMappingIT verify` çalıştır. Bütün child FK'ları doğru hedef anahtarı göstermeli, mevcut hedef çocukları değişmemeli.
-- [ ] Eşleme örneklerini ve sequence boşluğu davranışını belgeleyip commit et.
+Uygulama kararı: Canlı metadata her satır için yeniden okunmaz. Tahsisçi ve yazıcı tek oturuma bağlanır ve ilk işlemden önce planın hedefini doğrular. Transaction yöneticisi son kapsam, kilit ve eşzamanlılık denetimlerini ayrıca yapar. Tahsis ve tek kayıt yazıcısı commit yetkisini üstlenmez. `WRITTEN` durumu commit kanıtı değildir.
+
+- [x] `remapsAllChildren`, `remapsCompositePrimaryAndForeignKeys`, `mapsReferencedUniqueTuple`, `usesActualTriggerGeneratedId`, `blocksUnallocatableCompositeKey`, `supportsOnlyPreallocatableDeferrableCycles` testlerini yaz.
+- [x] Sequence tahsisini ve PRESERVE denetimini uygula. Identity/trigger satırlarında gerçek RETURNING sonucunu kaydet. Bu kayıtlar için JDBC batch kullanma. `returnsGeneratedKeyWithTemporaryLobBind` testiyle JDBC geçici LOB locator yolunu gerçek Oracle'da doğrula. Geçici LOB kaynaklarını finally bloğunda serbest bırak. Desteklenmeyen kombinasyonda EMPTY_BLOB ve ikinci UPDATE yoluna geçme.
+- [x] Satır grafiği ve döngü gruplarını hesapla. Desteklenen döngülerin anahtarlarını önce ayır, yalnız mevcut ilgili deferrable constraint'leri ertele.
+- [x] `./mvnw.cmd -Poracle-it -Dit.test=KeyMappingIT verify` çalıştır. Bütün child FK'ları doğru hedef anahtarı göstermeli, mevcut hedef çocukları değişmemeli.
+- [x] Eşleme örneklerini ve sequence boşluğu davranışını belgeleyip commit et.
 
 ### Görev 8: Şifreli journal ve tek transaction uygulama
 

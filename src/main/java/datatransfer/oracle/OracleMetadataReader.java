@@ -171,9 +171,9 @@ public final class OracleMetadataReader {
     /** Sequence için NEXTVAL veya CURRVAL çağırmadan sözlük değerlerini okur. */
     public Optional<SequenceMetadata> inspectSequence(OracleSession session,TableId sequence) throws SQLException {
         if(sequence==null)return Optional.empty();
-        try(var statement=prepare(session,"SELECT MIN_VALUE,MAX_VALUE,INCREMENT_BY,CYCLE_FLAG,ORDER_FLAG,CACHE_SIZE FROM ALL_SEQUENCES WHERE SEQUENCE_OWNER=? AND SEQUENCE_NAME=?",sequence.owner(),sequence.name());var rows=statement.executeQuery()) {
+        try(var statement=prepare(session,"SELECT MIN_VALUE,MAX_VALUE,INCREMENT_BY,CYCLE_FLAG,ORDER_FLAG,CACHE_SIZE,SCALE_FLAG,SHARDED_FLAG,SESSION_FLAG FROM ALL_SEQUENCES WHERE SEQUENCE_OWNER=? AND SEQUENCE_NAME=?",sequence.owner(),sequence.name());var rows=statement.executeQuery()) {
             if(!rows.next())return Optional.empty();
-            return Optional.of(new SequenceMetadata(sequence,rows.getBigDecimal(1),rows.getBigDecimal(2),rows.getBigDecimal(3),"Y".equals(rows.getString(4)),"Y".equals(rows.getString(5)),rows.getLong(6)));
+            return Optional.of(new SequenceMetadata(sequence,rows.getBigDecimal(1),rows.getBigDecimal(2),rows.getBigDecimal(3),"Y".equals(rows.getString(4)),"Y".equals(rows.getString(5)),rows.getLong(6),"Y".equals(rows.getString(7)),"Y".equals(rows.getString(8)),"Y".equals(rows.getString(9))));
         }
     }
 

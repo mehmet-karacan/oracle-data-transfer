@@ -26,13 +26,14 @@ final class PlanKeyAnalysis {
                 values.put(entry.getKey(),new Atom(canonical(value,table.columns().get(entry.getKey())),null,null));
             }
             var allocated=new HashSet<String>();
+            if(decision.action()==DecisionAction.INSERT_NEW||decision.action()==DecisionAction.INSERT_PRESERVE)allocated.addAll(datatransfer.oracle.OracleGeneratedColumns.forInsert(definition,table));
             if(decision.action()==DecisionAction.INSERT_NEW) {
                 if(definition.idStrategy().type()==IdStrategyType.SEQUENCE)allocated.addAll(definition.key().columns());
                 if(definition.idStrategy().type()==IdStrategyType.IDENTITY_OR_TRIGGER)for(String name:definition.key().columns()) {
                     if(table.columns().get(name).identity()||table.triggers().stream().anyMatch(t->t.enabled()&&t.writtenColumns().contains(name)))allocated.add(name);
                 }
-                for(String name:allocated)values.put(name,new Atom(null,row.id(),name));
             }
+            for(String name:allocated)if(values.containsKey(name))values.put(name,new Atom(null,row.id(),name));
             symbols.put(row.id(),values);generated.put(row.id(),allocated);columns+=values.size();
         }
         var outgoing=new HashMap<SourceRowId,List<RowDependency>>();
@@ -68,7 +69,9 @@ final class PlanKeyAnalysis {
             changed.put(row.id(),Set.copyOf(names));
             if(decision.action()==DecisionAction.INSERT_NEW) {
                 if(Collections.disjoint(names,definition.key().columns()))issue(issues,"NEW_KEY_UNRESOLVED","Yeni kayıt için değişecek bir anahtar parçası tanımlanmadı.");
-                if(matches.get(row.id()).candidates().stream().anyMatch(c->Collections.disjoint(names,c.rule().columns())))issue(issues,"UNIQUE_COLLISION","Yeni ID değişmeyen unique alan çakışmasını çözmüyor.");
+            }
+            if(decision.action()==DecisionAction.INSERT_NEW||decision.action()==DecisionAction.INSERT_PRESERVE) {
+                if(matches.get(row.id()).candidates().stream().anyMatch(c->Collections.disjoint(names,c.rule().columns())))issue(issues,decision.action()==DecisionAction.INSERT_PRESERVE?"PRESERVE_COLLISION":"UNIQUE_COLLISION","Kayıt ekleme kararı değişmeyen unique alan çakışmasını çözmüyor.");
             }
         }
         var occupied=new HashMap<UniqueValue,SourceRowId>();

@@ -110,4 +110,10 @@ class ProfileValidatorTest {
         var node = sample(); ((ObjectNode) node.at("/tables/0/idStrategy")).putNull("sequence");
         rejects(node, "MISSING_SEQUENCE");
     }
+    @ParameterizedTest @ValueSource(strings={"masked","excluded","LOB"})
+    void rejectsIncompatibleTargetGeneratedColumn(String variant)throws Exception {
+        var node=sample();var column=(ObjectNode)node.at("/tables/0/columns/0");column.put("targetGenerated",true);
+        switch(variant){case "masked"->column.put("masked",true);case "excluded"->column.put("included",false);case "LOB"->column.put("type","BLOB");}
+        rejects(node,"INVALID_GENERATED_COLUMN");
+    }
 }

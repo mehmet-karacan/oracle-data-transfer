@@ -104,6 +104,11 @@
         },
         "unique": {
           "type": "boolean"
+        },
+        "targetGenerated": {
+          "type": "boolean",
+          "default": false,
+          "description": "INSERT sırasında değeri hedef üretecine bırakır. Author: Mehmet KARACAN. Date: 2026-11-14."
         }
       },
       "required": [

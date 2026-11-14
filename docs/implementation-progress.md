@@ -14,7 +14,7 @@ Kullanıcının bütün ürünü tamamlama talebi bu listeden izlenir. Her tamam
 | 5 | İmzalı ve şifreli paket | Tamamlandı | Temiz Oracle koşumunda 79 birim ve 58 canlı Oracle testi geçti. Aynı üretim kodunda ek yinelenen çerçeve kontrolüyle 80 birim testi geçti |
 | 6 | Hedef karşılaştırması ve çakışma raporu | Tamamlandı | Java 21 ile -Poracle-it clean verify, 92 birim ve 73 canlı Oracle testi geçti |
 | 7 | Operatör kararları ve bağımlılık etkileri | Tamamlandı | Java 21 ile temiz -Poracle-it clean verify koşumunda 126 birim ve 91 canlı Oracle testi geçti |
-| 8 | ID eşleme ve ilişki dönüşümü | Bekliyor | |
+| 8 | ID eşleme ve ilişki dönüşümü | Tamamlandı | Java 21 ile temiz -Poracle-it clean verify koşumunda 134 birim ve 127 canlı Oracle testi geçti |
 | 9 | Transaction ile uygulama ve doğrulama | Bekliyor | |
 | 10 | Kesinti, journal ve uzlaştırma | Bekliyor | |
 | 11 | SQL*Plus ve SQLcl yolu | Bekliyor | |
@@ -74,3 +74,21 @@ Gerçek ve mantıksal ilişki grafiği, birleşik unique parent, kısmi NULL FK,
 Henüz üretilmemiş ortak parent anahtarı çocuk unique çakışmasını gizlemez. Kısmi NULL unique tuple denetlenir, yalnız bütün kolonları NULL olan tuple bu denetimden çıkarılır. Karar codec'i sürüm, kapalı alanlar, yinelenen alanlar, tipler, UTF-8, toplam byte ve satır sınırlarını doğrular. Karar akışı açık dosyaya yazılmaz.
 
 Bu kanıt değişmez karar planına aittir. Gerçek ID tahsisi, dönüşümden sonraki canlı çakışma kontrolü ve yazma sırası sekizinci maddede tamamlanacaktır. Şifreli journal, uygulama ve CLI henüz tamamlanmadı. Mevcut sınırlar [karar modelinde](decision-model.md) açıklanır.
+
+## Eşleme maddesi kanıtı
+
+2026-11-14 tarihinde Java 21 ile temiz `-Poracle-it clean verify` koşumunda 134 birim ve 127 canlı Oracle testi geçti. Başarısız, hatalı veya atlanan test yoktur.
+
+Sequence tahsisi, mevcut parent'ın farklı ID ve unique değerleri, bileşik PK içindeki parent parçası ve grandchild FK dönüşümü doğrulandı. Karma plan fixture hedeflerine gerçekten yazıldı. Önceden bulunan hedef child kaydı aynı kaldı. Identity ve trigger'ın gerçek ID'si RETURNING ile alındı. Geçici BLOB, CLOB ve NCLOB locator kaynakları başarıda ve gerçek unique hatasında kapandı.
+
+Kayıt döngüsü mevcut deferrable FK ertelenerek yazıldı ve IMMEDIATE kontrolünden geçti. Eksik parent içeren ertelenmiş referans son kontrolde reddedildi. Ertelenemeyen döngü ve INSERT sonucunu bekleyen identity döngüsü yazma öncesinde engellendi.
+
+Sequence ile kaynak anahtarını koruma artan, azalan ve farklı adımlı NOCACHE üreteçlerde doğrulandı. Gelecekte üretilecek değerler, cache kullanan koruma isteği ve farklı DEFAULT üreteci reddedildi. Sequence yeniden ayarlanmadı. Oturuma özel sequence keşfi ve reddi de sınandı.
+
+Dönüşmüş FK ve yeni ayrılmış ID nedeniyle oluşan gerçek PK ve unique çakışmaları yazma öncesinde bulundu. Mevcut hedefin kendisi SKIP_REUSE için çakışma sayılmadı. Ön kontrolden sonra JDBC execute sınırında eklenen gerçek duplicate kayıt ORA-00001 üretti ve geçici LOB kaynakları kapandı. Bu hata enjeksiyonu iki ayrı oturumun eşzamanlılık kabulü değildir.
+
+`targetGenerated` alanı DEFAULT ile üretilen ek unique ve audit kolonlarını tanımlar. Gerçek RETURNING sonuçlarıyla child referansı dönüştürüldü. RAW, DATE, TIMESTAMP(9), bölge saat dilimi, NVARCHAR2, NCHAR ve CHAR değerleri sınandı. Kaynak audit değeri hedef alanına sığmasa da hedefte yeni değer üretilebildi. Eski profil ve manifestlerin isteğe bağlı alanı içermemesi doğrulandı, diğer zorunlu alan kontrolleri korunmuştur.
+
+CHAR dolgusunun farklı olması aynı anahtarı değiştirmiş sayılmaz. Ayrılmış eşleme gerçek INSERT sonucuna geçerken bu durum doğrulandı. Gerçek parent kimliği değişirse koruma isteği yine reddedilir. Üretilen unique referans üzerinden döngü ve yeni bağımsız parçası olmayan birleşik anahtar engellendi.
+
+Bu kanıt eşleme ve tek kayıt INSERT bileşenlerine aittir. Bütün aktarım için transaction yöneticisi, UPDATE yürütücüsü, şifreli journal ve kesinti yönetimi sonraki maddelerdir. Büyük hacim ve iki oturumlu yarış kabulü henüz yapılmadı. Ayrıntılar [anahtar eşleme rehberindedir](key-mapping.md).
