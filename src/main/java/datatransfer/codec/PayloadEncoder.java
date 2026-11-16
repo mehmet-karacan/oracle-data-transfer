@@ -8,7 +8,7 @@ import datatransfer.oracle.SelectionReadException;
 import java.util.*;
 
 /**
- * Tamamlanan seçimi aynı SCN ile okuyup maskeleme, NDJSON ve LOB bütçesini uygular.
+ * Tamamlanan seçimi sınırlı anahtar gruplarıyla aynı SCN üzerinden okur ve maskeleme, NDJSON ile LOB bütçesini uygular.
  * Date: 2026-11-14
  * @author Mehmet KARACAN
  */
@@ -22,11 +22,16 @@ public final class PayloadEncoder {
         var textRules=new OracleTextRules[1];
         var definitions=new HashMap<TableId,TableProfile>();profile.tables().forEach(table->definitions.put(table.table(),table));
         try {
-            for(var id:selection.rows().keySet()) {
-                var definition=definitions.get(id.table());
+            var remaining=selection.rows().keySet().iterator();SourceRowId next=remaining.hasNext()?remaining.next():null;
+            while(next!=null) {
+                var definition=definitions.get(next.table());var batch=new ArrayList<SourceRowId>();
+                int batchSize=Math.min(datatransfer.oracle.OracleSnapshotReader.MAX_KEY_BATCH,datatransfer.oracle.OracleSnapshotReader.MAX_KEY_BINDS/definition.key().columns().size());
+                if(batchSize<1)throw new IllegalArgumentException("Payload anahtarının bind sayısı grup sınırını aşıyor.");
+                do {batch.add(next);next=remaining.hasNext()?remaining.next():null;}
+                while(next!=null&&next.table().equals(definition.table())&&batch.size()<batchSize);
                 var columns=definition.columns().stream().filter(ColumnRule::included).toList();
-                var metadata=selection.metadata().tables().get(id.table());
-                selection.readRow(id,columns.stream().map(ColumnRule::name).toList(),result->{
+                var metadata=selection.metadata().tables().get(definition.table());
+                selection.readRows(batch,columns.stream().map(ColumnRule::name).toList(),(id,result)->{
                     try {
                         var values=new LinkedHashMap<String,EncodedValue>();
                         for(int i=0;i<columns.size();i++) {

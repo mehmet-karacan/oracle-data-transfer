@@ -1,0 +1,50 @@
+{
+  "formatVersion": 1,
+  "workspace": "../operator-workspace",
+  "source": {
+    "host": "source.example.test",
+    "port": 2484,
+    "serviceName": "SOURCE_SERVICE",
+    "username": "TRANSFER_SOURCE",
+    "credentialRef": "source-password",
+    "transport": "TCPS",
+    "tls": {
+      "trustStore": "../trust/source.p12",
+      "trustStoreType": "PKCS12",
+      "passwordRef": "source-trust-password"
+    }
+  },
+  "target": {
+    "host": "target.example.test",
+    "port": 2484,
+    "serviceName": "TARGET_SERVICE",
+    "username": "TRANSFER_TARGET",
+    "credentialRef": "target-password",
+    "transport": "TCPS",
+    "tls": {
+      "trustStore": "../trust/target.jks",
+      "trustStoreType": "JKS",
+      "passwordRef": "target-trust-password"
+    }
+  },
+  "packageKeys": {
+    "path": "../keys/package.p12",
+    "passwordRef": "package-key-password",
+    "recipientId": "package-recipient",
+    "signingId": "package-signer"
+  },
+  "operatorKeys": {
+    "path": "../keys/operator.p12",
+    "passwordRef": "operator-key-password",
+    "recipientId": "operator-recipient",
+    "signingId": "operator-signer"
+  },
+  "secretEnvironment": {
+    "source-password": "ODT_SOURCE_PASSWORD",
+    "target-password": "ODT_TARGET_PASSWORD",
+    "source-trust-password": "ODT_SOURCE_TRUST_PASSWORD",
+    "target-trust-password": "ODT_TARGET_TRUST_PASSWORD",
+    "package-key-password": "ODT_PACKAGE_KEY_PASSWORD",
+    "operator-key-password": "ODT_OPERATOR_KEY_PASSWORD"
+  }
+}

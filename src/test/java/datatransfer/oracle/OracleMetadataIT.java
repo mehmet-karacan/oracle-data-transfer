@@ -79,6 +79,18 @@ class OracleMetadataIT {
         assertTrue(table.columns().get("HIDDEN_LABEL").invisible());
         assertTrue(table.columns().get("CALC").virtualColumn());
     }
+    @Test void bindsTheCompleteCheckConditionPastTheVarcharViewLimit()throws Exception {
+        fixture.createTable("_CHK_LONG","ID NUMBER PRIMARY KEY,NOTE VARCHAR2(200 CHAR)");
+        String table=fixture.qualified(fixture.table("_CHK_LONG")),name=OracleTestFixture.quote(fixture.prefix+"_LONG_CK");
+        String prefix=("NOTE <> '"+"x".repeat(100)+"' AND ").repeat(45);assertTrue(prefix.length()>4000);
+        fixture.execute("ALTER TABLE "+table+" ADD CONSTRAINT "+name+" CHECK ("+prefix+"NOTE <> 'first')");
+        var definition=fixture.profileTable("_CHK_LONG",List.of("ID"),List.of(column("ID",OracleType.NUMBER,false,true),column("NOTE",OracleType.VARCHAR2,true,false)));
+        var profile=fixture.profile(List.of(definition),List.of());var hashes=new datatransfer.conflict.PreviewHashes();
+        String before=hashes.metadata(reader.inspect(session,profile));
+        fixture.execute("ALTER TABLE "+table+" DROP CONSTRAINT "+name);
+        fixture.execute("ALTER TABLE "+table+" ADD CONSTRAINT "+name+" CHECK ("+prefix+"NOTE <> 'other')");
+        assertNotEquals(before,hashes.metadata(reader.inspect(session,profile)));
+    }
     @Test void discoversChildrenReferencingSelectedParent() throws Exception {
         var relations = reader.incomingRelations(session, fixture.table("_P"));
         assertTrue(relations.stream().anyMatch(r -> r.childTable().equals(fixture.table("_C"))

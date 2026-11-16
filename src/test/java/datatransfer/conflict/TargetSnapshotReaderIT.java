@@ -66,6 +66,19 @@ class TargetSnapshotReaderIT {
             assertFalse(matches.stream().anyMatch(c->c.rule().columns().equals(List.of("CODE"))));
         } finally {fixture.execute("ALTER SESSION SET NLS_COMP=BINARY");fixture.execute("ALTER SESSION SET NLS_SORT=BINARY");}
     }
+    @Test void batchesWithOtherUniqueKeysKeepPartialNullAndCharComparisonRules()throws Exception {
+        fixture.execute("ALTER SESSION SET NLS_COMP=LINGUISTIC");fixture.execute("ALTER SESSION SET NLS_SORT=BINARY_CI");
+        var inputs=List.of(row("100","new-code","5",null,null),row("101","BUSINESS",null,null,"same"),
+            row("102","business",null,null,null),row("103","new-code",null,null,null));
+        try(var reader=TargetSnapshotReader.open(session)) {
+            var matches=reader.matchBatch(table,metadata,inputs,ref->{throw new AssertionError();},TransferLimits.defaults());
+            var statuses=inputs.stream().map(input->new MatchResolver().resolve(input.id(),matches.get(input.id())).status()).toList();
+            assertEquals(List.of(MatchResolution.Status.UNVERIFIED,MatchResolution.Status.UNVERIFIED,MatchResolution.Status.VERIFIED,MatchResolution.Status.NONE),statuses);
+            assertTrue(matches.get(inputs.getFirst().id()).stream().allMatch(c->c.rule().columns().equals(List.of("A","B"))));
+            assertTrue(matches.get(inputs.get(1).id()).stream().allMatch(c->c.rule().columns().equals(List.of("PAD"))));
+            assertTrue(matches.get(inputs.get(2).id()).stream().allMatch(c->c.target().key().values().getFirst().value().equals("9")));
+        } finally {fixture.execute("ALTER SESSION SET NLS_COMP=BINARY");fixture.execute("ALTER SESSION SET NLS_SORT=BINARY");}
+    }
     @Test void readsOneTargetSnapshotWithoutKeepingLocks()throws Exception {
         try(var reader=TargetSnapshotReader.open(session);var writer=new OracleTestFixture()) {
             writer.execute("UPDATE "+q()+" SET VALUE='changed-after-scn' WHERE ID=1");writer.connection().commit();

@@ -6,7 +6,7 @@ import datatransfer.profile.ProfileValidator;
 import datatransfer.profile.ValidationIssue;
 
 /**
- * Profil beyanlarını gerçek Oracle metadata bilgileriyle karşılaştırır ve güvenli olmayan yüklemeyi engeller.
+ * Oracle Data Transfer profilini gerçek metadata ile karşılaştırır ve desteklenmeyen yüklemeyi engeller.
  * Date: 2026-11-14
  * @author Mehmet KARACAN
  */
@@ -14,7 +14,7 @@ public final class OracleCapabilities {
     /** İncelenmemiş hedef trigger'larını işlem engeli sayarak profili denetler. */
     public CapabilityReport check(MetadataSnapshot snapshot, Profile profile) { return check(snapshot,profile,Set.of()); }
 
-    /** Yalnız tam gövde hash'i operatörce onaylanan trigger'ların inceleme engelini kaldırır. */
+    /** Yalnız tam tanım ve gövde özeti operatörce onaylanan trigger'ların inceleme engelini kaldırır. */
     public CapabilityReport check(MetadataSnapshot snapshot, Profile profile, Set<String> approvedTriggerHashes) {
         var issues=new ArrayList<>(new ProfileValidator().validate(profile).issues());
         if(!issues.isEmpty())return new CapabilityReport(issues);

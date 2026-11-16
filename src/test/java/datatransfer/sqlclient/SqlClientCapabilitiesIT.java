@@ -11,6 +11,7 @@ import datatransfer.selection.SelectionPlanner;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.util.*;
@@ -36,6 +37,57 @@ class SqlClientCapabilitiesIT {
         setup("sequence");fixture.execute("ALTER TABLE "+q("_T")+" ADD EXTRA NUMBER");
         metadata=new OracleMetadataReader().inspect(new OracleSession(fixture.connection()),plan.profile(),MetadataSide.TARGET);
         rejects("SQLCLIENT_METADATA_CHANGED");assertUntouched();
+    }
+    @Test void schemaGuardBindsApprovedMetadataAndRejectsNewTargetObjects()throws Exception {
+        setup("sequence");var guard=SqlSchemaGuard.capture(new OracleSession(fixture.connection()),plan);executeGuard(guard);assertUntouched();
+        fixture.createTrigger("_NEWTR","BEFORE INSERT ON "+q("_T")+" FOR EACH ROW BEGIN NULL; END;");
+        assertEquals(20987,assertThrows(java.sql.SQLException.class,()->executeGuard(guard)).getErrorCode());
+        assertThrows(PlanValidationException.class,()->SqlSchemaGuard.capture(new OracleSession(fixture.connection()),plan));
+    }
+    @Test void schemaGuardAcceptsSequenceProgressAndRejectsChangedGenerationSettings()throws Exception {
+        setup("sequence");var guard=SqlSchemaGuard.capture(new OracleSession(fixture.connection()),plan);executeGuard(guard);assertUntouched();
+        try(var query=fixture.connection().prepareStatement("SELECT "+q("_SQ")+".NEXTVAL FROM DUAL");var rows=query.executeQuery()){assertTrue(rows.next());assertEquals(100,rows.getInt(1));}
+        executeGuard(guard);
+        fixture.execute("ALTER SEQUENCE "+q("_SQ")+" INCREMENT BY 2");
+        assertEquals(20988,assertThrows(java.sql.SQLException.class,()->executeGuard(guard)).getErrorCode());
+        assertThrows(PlanValidationException.class,()->SqlSchemaGuard.capture(new OracleSession(fixture.connection()),plan));
+    }
+    @Test void schemaGuardRejectsAnIncomingForeignKeyAddedAfterCapture()throws Exception {
+        setup("preserve");var guard=SqlSchemaGuard.capture(new OracleSession(fixture.connection()),plan);executeGuard(guard);
+        fixture.createTable("_EXTERNAL","ID NUMBER PRIMARY KEY,P_ID NUMBER REFERENCES "+q("_T")+"(ID)");
+        assertEquals(20987,assertThrows(java.sql.SQLException.class,()->executeGuard(guard)).getErrorCode());
+        assertThrows(IllegalArgumentException.class,()->SqlSchemaGuard.capture(new OracleSession(fixture.connection()),plan));
+    }
+    @Test void schemaGuardChecksVisibleCrossOwnerPrivilegesWithoutWritingToTheObject()throws Exception {
+        fixture=new OracleTestFixture();var session=new OracleSession(fixture.connection());
+        var table=new OracleMetadataReader().inspectTable(session,new TableId("SYS","DUAL")).orElseThrow();
+        String script=SqlSchemaGuard.privileges(table);fixture.execute(script.substring(0,script.length()-2));
+        var changed=new HashSet<>(table.privileges());changed.add("ODT_TEST_PRIVILEGE");
+        var wrong=new TableMetadata(table.table(),table.temporary(),table.columns(),table.constraints(),table.indexes(),table.triggers(),table.selectable(),table.policiesVisible(),table.enabledPolicies(),changed);
+        String rejected=SqlSchemaGuard.privileges(wrong);
+        assertEquals(20989,assertThrows(java.sql.SQLException.class,()->fixture.execute(rejected.substring(0,rejected.length()-2))).getErrorCode());
+    }
+    @ParameterizedTest @EnumSource(ClientExecutable.Kind.class)
+    void schemaGuardRunsInTheRealSerializableNativeSession(ClientExecutable.Kind kind)throws Exception {
+        setup("sequence");var guard=SqlSchemaGuard.capture(new OracleSession(fixture.connection()),plan);
+        var writer=new java.io.StringWriter();guard.writeTo(writer);
+        try(var channel=SqlClientTestSupport.open(kind,directory)) {
+            String marker="ODT_"+UUID.randomUUID().toString().replace("-","");String ready="SELECT '"+marker+"' FROM DUAL;\n";
+            channel.exchange("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;\nINSERT INTO "+q("_T")+"(ID,P_ID,NOTE) VALUES(42,NULL,'pending');\n"+ready,marker);
+            fixture.execute("UPDATE "+q("_S")+" SET NOTE='source-later' WHERE ID=1");fixture.connection().commit();
+            channel.exchange(writer+"DECLARE n PLS_INTEGER; v VARCHAR2(30); BEGIN\nSELECT COUNT(*) INTO n FROM "+q("_T")+" WHERE ID=42;\n"
+                +"SELECT NOTE INTO v FROM "+q("_S")+" WHERE ID=1;\nIF n<>1 OR v<>'source' THEN RAISE_APPLICATION_ERROR(-20991,'ODT_PARENT_TRANSACTION_CHANGED'); END IF;\nEND;\n/\n"+ready,marker);assertUntouched();
+            try(var query=fixture.connection().prepareStatement("SELECT LAST_NUMBER FROM ALL_SEQUENCES WHERE SEQUENCE_OWNER=? AND SEQUENCE_NAME=?")) {
+                query.setString(1,fixture.owner);query.setString(2,fixture.table("_SQ").name());try(var rows=query.executeQuery()){assertTrue(rows.next());assertEquals(100,rows.getInt(1));}
+            }
+            fixture.execute("ALTER SEQUENCE "+q("_SQ")+" INCREMENT BY 2");
+            var error=assertThrows(java.io.IOException.class,()->channel.exchange(writer+ready,marker));assertTrue(error.getMessage().contains("ORA-20988"));
+        }
+        assertUntouched();
+    }
+    private void executeGuard(SqlSchemaGuard guard)throws Exception {
+        var writer=new java.io.StringWriter();guard.writeTo(writer);
+        for(String block:writer.toString().split("(?m)^/\\n"))if(!block.isBlank())fixture.execute(block.strip());
     }
     @Test void fixedMappingSnapshotIsIsolatedAndRejectsWrites()throws Exception {
         setup("sequence");var store=new KeyMappingStore(plan);var session=new OracleSession(fixture.connection());var id=plan.rows().keySet().iterator().next();
@@ -132,6 +184,49 @@ class SqlClientCapabilitiesIT {
         }
         try(var query=fixture.connection().prepareStatement("SELECT NOTE,AUDIT_VALUE FROM "+q("_T"));var rows=query.executeQuery()){assertTrue(rows.next());assertEquals("before",rows.getString(1));assertEquals(7,rows.getInt(2));}
     }
+    @ParameterizedTest @ValueSource(strings={"add","drop","disable","relax"})
+    void schemaGuardRejectsCheckChangesBetweenApprovalAndCapture(String change)throws Exception {
+        setup("check");var session=new OracleSession(fixture.connection());String constraint=OracleIdentifier.quote(fixture.prefix+"_CK");
+        executeGuard(SqlSchemaGuard.capture(session,plan));
+        switch(change) {
+            case "add"->fixture.execute("ALTER TABLE "+q("_T")+" ADD CONSTRAINT "+OracleIdentifier.quote(fixture.prefix+"_CK2")+" CHECK (NOTE<>'other')");
+            case "drop"->fixture.execute("ALTER TABLE "+q("_T")+" DROP CONSTRAINT "+constraint);
+            case "disable"->fixture.execute("ALTER TABLE "+q("_T")+" DISABLE CONSTRAINT "+constraint);
+            case "relax"->{fixture.execute("ALTER TABLE "+q("_T")+" DROP CONSTRAINT "+constraint);fixture.execute("ALTER TABLE "+q("_T")+" ADD CONSTRAINT "+constraint+" CHECK (NOTE<>'less-restrictive')");}
+            default->throw new AssertionError();
+        }
+        assertThrows(PlanValidationException.class,()->SqlSchemaGuard.capture(session,plan));assertUntouched();
+    }
+    @ParameterizedTest @EnumSource(ClientExecutable.Kind.class)
+    void standaloneScriptPreservesGeneratedAuditAndRequiresAnExplicitOperatorCommit(ClientExecutable.Kind kind)throws Exception {
+        setup("updateAudit");var session=new OracleSession(fixture.connection());var store=new KeyMappingStore(plan);
+        for(var id:plan.rows().keySet())new KeyAllocator(session,store).allocate(id);
+        var text=OracleTextRules.read(fixture.connection());var artifact=new SqlScriptRenderer(text).render(plan,store,verified);var guard=SqlSchemaGuard.capture(session,plan);
+        var writer=new java.io.StringWriter();new StandaloneSqlRenderer(text).writeTo(artifact,guard,writer);
+        try(var channel=SqlClientTestSupport.open(kind,directory)) {
+            String marker="ODT_"+UUID.randomUUID().toString().replace("-","");
+            channel.exchange(writer+"DECLARE v VARCHAR2(30); n NUMBER; BEGIN SELECT NOTE,AUDIT_VALUE INTO v,n FROM "+q("_T")+" WHERE ID=1; IF v<>'source' OR n<>8 THEN RAISE_APPLICATION_ERROR(-20991,'ODT_SCRIPT_RESULT'); END IF; END;\n/\nSELECT '"+marker+"' FROM DUAL;\n",marker);
+            try(var query=fixture.connection().prepareStatement("SELECT NOTE,AUDIT_VALUE FROM "+q("_T"));var rows=query.executeQuery()){assertTrue(rows.next());assertEquals("before",rows.getString(1));assertEquals(7,rows.getInt(2));}
+            channel.exchange("COMMIT;\nSELECT '"+marker+"' FROM DUAL;\n",marker);
+        }
+        try(var query=fixture.connection().prepareStatement("SELECT NOTE,AUDIT_VALUE FROM "+q("_T"));var rows=query.executeQuery()){assertTrue(rows.next());assertEquals("source",rows.getString(1));assertEquals(8,rows.getInt(2));}
+    }
+    @ParameterizedTest @EnumSource(ClientExecutable.Kind.class)
+    void standaloneScriptRejectsChangedPreimageBeforeUpdating(ClientExecutable.Kind kind)throws Exception {
+        setup("update");var session=new OracleSession(fixture.connection());var store=new KeyMappingStore(plan);
+        for(var id:plan.rows().keySet())new KeyAllocator(session,store).allocate(id);
+        var text=OracleTextRules.read(fixture.connection());var artifact=new SqlScriptRenderer(text).render(plan,store,verified);var guard=SqlSchemaGuard.capture(session,plan);
+        var writer=new java.io.StringWriter();new StandaloneSqlRenderer(text).writeTo(artifact,guard,writer);
+        fixture.execute("UPDATE "+q("_T")+" SET NOTE='concurrent'");fixture.connection().commit();
+        try(var channel=SqlClientTestSupport.open(kind,directory)) {
+            String marker="ODT_"+UUID.randomUUID().toString().replace("-","");
+            // Erken EXIT sırasında bütün dosyayı pipe'a yazmak önce INPUT_IO verebilir. Aynı üretilmiş blokları sırayla göndererek Oracle kodunu gözleriz.
+            var failure=assertThrows(java.io.IOException.class,()->{
+                for(String block:writer.toString().split("(?m)^/\\n"))if(!block.isBlank())channel.exchange(block+"\n/\nSELECT '"+marker+"' FROM DUAL;\n",marker);
+            });assertTrue(failure.getMessage().contains("ORA-20985"),failure.getMessage());
+        }
+        try(var query=fixture.connection().prepareStatement("SELECT NOTE FROM "+q("_T"));var rows=query.executeQuery()){assertTrue(rows.next());assertEquals("concurrent",rows.getString(1));assertFalse(rows.next());}
+    }
     private CapabilityReport check()throws Exception{return new SqlClientCapabilities().check(plan,metadata);}
     private void rejects(String code)throws Exception {var report=check();assertFalse(report.supported());assertTrue(report.issues().stream().anyMatch(i->i.code().equals(code)),()->report.issues().toString());}
     private void assertUntouched()throws Exception {
@@ -146,6 +241,7 @@ class SqlClientCapabilitiesIT {
         String tail=",P_ID NUMBER,NOTE VARCHAR2(30 CHAR)"+(lob?",B BLOB":"")+(existing?",CODE VARCHAR2(20 CHAR) NOT NULL UNIQUE":"");
         fixture.createTable("_S","ID NUMBER PRIMARY KEY"+tail+(audit?",AUDIT_VALUE NUMBER NOT NULL":"")+",FOREIGN KEY(P_ID) REFERENCES "+q("_S")+"(ID) DEFERRABLE INITIALLY DEFERRED");
         fixture.createTableWithImmediateSegments("_T","ID NUMBER "+(identity?"GENERATED ALWAYS AS IDENTITY ":"")+"PRIMARY KEY"+tail+(audit?",AUDIT_VALUE NUMBER DEFAULT 7 NOT NULL":"")+",FOREIGN KEY(P_ID) REFERENCES "+q("_T")+"(ID) DEFERRABLE INITIALLY IMMEDIATE");
+        if(mode.equals("check"))fixture.execute("ALTER TABLE "+q("_T")+" ADD CONSTRAINT "+OracleIdentifier.quote(fixture.prefix+"_CK")+" CHECK (NOTE<>'blocked')");
         if(trigger)fixture.createTrigger("_TR","BEFORE INSERT ON "+q("_T")+" FOR EACH ROW BEGIN :NEW.ID := "+q("_SQ")+".NEXTVAL; END;");
         if(updateAudit)fixture.createTrigger("_TR","BEFORE UPDATE ON "+q("_T")+" FOR EACH ROW BEGIN :NEW.AUDIT_VALUE := :OLD.AUDIT_VALUE + 1; END;");
         fixture.execute("INSERT INTO "+q("_S")+" (ID,P_ID,NOTE"+(audit?",AUDIT_VALUE":"")+(existing?",CODE":"")+") VALUES(1,"+(cycle?"2":"NULL")+",'source'"+(audit?",99":"")+(existing?",'same'":"")+")");

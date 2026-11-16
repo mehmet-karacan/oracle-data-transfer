@@ -33,11 +33,13 @@ class ManifestCodecTest {
     @Test void optionalGeneratedFlagDoesNotRelaxOtherRequiredManifestFields()throws Exception {
         ObjectNode original=json.valueToTree(sample());assertFalse(original.at("/profile/tables/0/columns/0").has("targetGenerated"));
         assertFalse(codec.decode(json.writeValueAsBytes(original)).profile().tables().getFirst().columns().getFirst().targetGenerated());
-        for(String change:List.of("flag-null","flag-string","profile-required","metadata-required")) {
+        for(String change:List.of("flag-null","flag-string","profile-required","metadata-required","check-required","check-malformed")) {
             var node=original.deepCopy();var column=(ObjectNode)node.at("/profile/tables/0/columns/0");
             switch(change) {
                 case "flag-null"->column.putNull("targetGenerated");case "flag-string"->column.put("targetGenerated","false");
                 case "profile-required"->column.remove("included");case "metadata-required"->((ObjectNode)node.at("/tables/0/columns/ID")).remove("ordinal");
+                case "check-required"->((ObjectNode)node.at("/tables/0")).remove("checkConstraintsHash");
+                case "check-malformed"->((ObjectNode)node.at("/tables/0")).put("checkConstraintsHash","not-a-hash");
             }
             assertThrows(IOException.class,()->codec.decode(json.writeValueAsBytes(node)),change);
         }

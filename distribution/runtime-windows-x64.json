@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "vendor": "Eclipse Adoptium",
+  "runtimeVersion": "21.0.13+9-LTS",
+  "platform": "windows-x64",
+  "archiveUrl": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13%2B9/OpenJDK21U-jdk_x64_windows_hotspot_21.0.13_9.zip",
+  "archiveSha256": "a4dbaa05fca4bd89d84584e58c459bd732efebb1722af80ab13c6516832004f9",
+  "sourceRepository": "https://github.com/adoptium/jdk21u",
+  "sourceRevision": "2ab10ca20c19",
+  "buildRepository": "https://github.com/adoptium/temurin-build",
+  "buildRevision": "1cf43d7a3e77886bfea7d550a902e151a87d724d"
+}

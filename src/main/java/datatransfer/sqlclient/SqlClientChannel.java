@@ -2,6 +2,7 @@ package datatransfer.sqlclient;
 
 import datatransfer.model.*;
 import datatransfer.oracle.CredentialProvider;
+import datatransfer.oracle.OracleTlsContext;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -32,8 +33,12 @@ final class SqlClientChannel implements SqlClientConnection {
     static SqlClientChannel open(ClientExecutable client,ConnectionProfile profile,CredentialProvider credentials,Path parent,Duration timeout)throws IOException {
         Objects.requireNonNull(profile);Objects.requireNonNull(credentials);Objects.requireNonNull(timeout);
         if(timeout.isNegative()||timeout.isZero()||timeout.compareTo(Duration.ofMinutes(5))>0)throw new IllegalArgumentException("İstemci yanıt süresi geçersiz.");
+        byte[] wallet=profile.tls()==null?null:OracleTlsContext.nativeWallet(profile.tls(),credentials);
         client.verifyUnchanged();var workspace=workspace(parent);
-        String network="SQLNET.ENCRYPTION_CLIENT=REQUIRED\nSQLNET.ENCRYPTION_TYPES_CLIENT=(AES256)\nSQLNET.CRYPTO_CHECKSUM_CLIENT=REQUIRED\nSQLNET.CRYPTO_CHECKSUM_TYPES_CLIENT=(SHA256)\nSSL_SERVER_DN_MATCH=YES\n";
+        if(wallet!=null)Files.write(workspace.resolve("cwallet.sso"),wallet,StandardOpenOption.CREATE_NEW);
+        String network=profile.transport()==OracleTransport.TCP?
+            "SQLNET.ENCRYPTION_CLIENT=REQUIRED\nSQLNET.ENCRYPTION_TYPES_CLIENT=(AES256)\nSQLNET.CRYPTO_CHECKSUM_CLIENT=REQUIRED\nSQLNET.CRYPTO_CHECKSUM_TYPES_CLIENT=(SHA256)\nSSL_SERVER_DN_MATCH=YES\n":
+            "SSL_SERVER_DN_MATCH=YES\nSQLNET.WALLET_OVERRIDE=FALSE\n"+(wallet==null?"":"WALLET_LOCATION=(SOURCE=(METHOD=file)(METHOD_DATA=(DIRECTORY=.)))\n");
         Files.writeString(workspace.resolve("sqlnet.ora"),network,StandardCharsets.US_ASCII,StandardOpenOption.CREATE_NEW);
         var arguments=new ArrayList<>(List.of(client.path().toString(),"-L"));
         if(client.kind()==ClientExecutable.Kind.SQLPLUS)arguments.add("-S");
@@ -45,7 +50,9 @@ final class SqlClientChannel implements SqlClientConnection {
         environment.put("TNS_ADMIN",workspace.toString());environment.put("NLS_LANG","AMERICAN_AMERICA.AL32UTF8");
         // Windows SQLcl başlatıcısı JAVA_TOOL_OPTIONS içindeki tırnaklı yolu açılıştan önce reddeder.
         // Sürecin özel çalışma klasörü user.home için aynı konumu tırnaksız sağlar.
-        if(client.kind()==ClientExecutable.Kind.SQLCL)environment.put("JAVA_TOOL_OPTIONS","-Duser.home=. -Doracle.net.encryption_client=REQUIRED -Doracle.net.encryption_types_client=(AES256) -Doracle.net.crypto_checksum_client=REQUIRED -Doracle.net.crypto_checksum_types_client=(SHA256) -Doracle.net.ssl_server_dn_match=true");
+        if(client.kind()==ClientExecutable.Kind.SQLCL)environment.put("JAVA_TOOL_OPTIONS",profile.transport()==OracleTransport.TCP?
+            "-Duser.home=. -Doracle.net.encryption_client=REQUIRED -Doracle.net.encryption_types_client=(AES256) -Doracle.net.crypto_checksum_client=REQUIRED -Doracle.net.crypto_checksum_types_client=(SHA256) -Doracle.net.ssl_server_dn_match=true":
+            "-Duser.home=. -Doracle.net.ssl_server_dn_match=true");
         var channel=new SqlClientChannel(builder.start(),timeout);char[] password=null;
         try {
             if(client.kind()==ClientExecutable.Kind.SQLCL)channel.output.await(true,channel.deadline());
@@ -57,7 +64,9 @@ final class SqlClientChannel implements SqlClientConnection {
             script+=client.kind()==ClientExecutable.Kind.SQLCL?"set feedback on\n":"set feedback off\nset sqlnumber off\n";
             script+="set heading off\nset pagesize 0\nset linesize 32767\nset serveroutput on size unlimited format wrapped\nset sqlblanklines on\nset sqlprompt \"\"\nset autocommit off\nset exitcommit off\nwhenever sqlerror exit failure rollback\nwhenever oserror exit failure rollback\n";
             if(client.kind()==ClientExecutable.Kind.SQLCL)script+="set history off\n";
-            script+="connect \""+profile.username()+"\"/\""+new String(password)+"\"@"+(profile.transport()==OracleTransport.TCPS?"tcps:":"")+"//"+profile.host()+":"+profile.port()+"/"+profile.serviceName()+"\nALTER SESSION SET NLS_NCHAR_CONV_EXCP=TRUE;\nALTER SESSION SET NLS_CALENDAR='GREGORIAN';\nSELECT '"+marker+"' FROM DUAL;\n";
+            String address=wallet==null?(profile.transport()==OracleTransport.TCPS?"tcps:":"")+"//"+profile.host()+":"+profile.port()+"/"+profile.serviceName():
+                "\"(DESCRIPTION=(ADDRESS=(PROTOCOL=TCPS)(HOST="+profile.host()+")(PORT="+profile.port()+"))(CONNECT_DATA=(SERVICE_NAME="+profile.serviceName()+"))(SECURITY=(SSL_SERVER_DN_MATCH=TRUE)(WALLET_LOCATION=.)))\"";
+            script+="connect \""+profile.username()+"\"/\""+new String(password)+"\"@"+address+"\nALTER SESSION SET NLS_NCHAR_CONV_EXCP=TRUE;\nALTER SESSION SET NLS_CALENDAR='GREGORIAN';\nSELECT '"+marker+"' FROM DUAL;\n";
             channel.exchange(script,marker);return channel;
         } catch(InterruptedException failure){Thread.currentThread().interrupt();channel.close();throw new IOException("SQL istemcisi başlangıcı kesildi.");}
         catch(IOException|RuntimeException failure){channel.close();throw failure;}

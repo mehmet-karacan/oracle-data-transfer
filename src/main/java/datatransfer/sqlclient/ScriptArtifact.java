@@ -65,6 +65,11 @@ public final class ScriptArtifact {
         return rewriter.rewrite(source.readRow(id),mappings);
     }
     String checkKeys(TargetRow row){return SqlUniqueCheck.render(row,plan.preview().target().tables().get(row.table()),text);}
+    /** Bağımsız çıktıda da aynı sabit eşlemeyi kullanan iş DML'ini verir. Okuma protokolü veya commit eklemez. */
+    String mutation(SourceRowId id)throws IOException {
+        var row=expected(id);var metadata=plan.preview().target().tables().get(row.table());
+        return mutation(row,metadata,new SqlRowReader(metadata,text));
+    }
     SqlScriptStep operation(RowEnvelope row) {
         Integer position=positions.get(row.id());if(position==null)throw new IllegalArgumentException("SQL işlemi aktif plan kapsamı dışında.");
         var expected=rewriter.rewrite(row,mappings);var definition=definitions.get(row.id().table());var metadata=plan.preview().target().tables().get(definition.target());

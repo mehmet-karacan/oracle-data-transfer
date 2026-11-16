@@ -32,23 +32,42 @@ public final class ConflictScanner {
         var matches=new LinkedHashMap<SourceRowId,List<MatchCandidate>>();var differences=new LinkedHashMap<SourceRowId,List<ColumnDiff>>();
         var budget=new PreviewBudget(profile.limits(),SourceDatabaseIdentity.from(metadata.identity()));
         try(var reader=TargetSnapshotReader.open(target)) {
+            var batch=new ArrayList<RowEnvelope>();long[] batchBytes={0};var rowCodec=new RowJsonCodec();
             source.forEachRow(row->{
-                var definition=definitions.get(row.id().table());var table=metadata.tables().get(definition.target());
-                var candidates=new ArrayList<MatchCandidate>();
-                for(var candidate:reader.match(definition,table,row,source,profile.limits()))candidates.add(budget.account(candidate));
-                matches.put(row.id(),candidates);var seen=new HashSet<TargetRowId>();var changes=new ArrayList<ColumnDiff>();
-                for(var candidate:candidates)if(seen.add(candidate.target()))for(var entry:candidate.preimage().entrySet()) {
-                    boolean generated=definition.columns().stream().anyMatch(c->c.name().equals(entry.getKey())&&c.targetGenerated());
-                    var incoming=generated?row.values().get(entry.getKey()):reader.normalize(row.values().get(entry.getKey()),table.columns().get(entry.getKey()));
-                    ColumnDiff.between(candidate.target(),entry.getKey(),incoming,entry.getValue()).ifPresent(changes::add);
+                long size=rowCodec.encode(row,profile.limits().maxRowBytes()).length;
+                if(!batch.isEmpty()&&(batch.size()>=64||!batch.getFirst().id().table().equals(row.id().table())||batchBytes[0]+size>4_194_304)) {
+                    var definition=definitions.get(batch.getFirst().id().table());
+                    scanBatch(reader,batch,definition,metadata.tables().get(definition.target()),source,profile.limits(),budget,matches,differences);
+                    batch.clear();batchBytes[0]=0;
                 }
-                differences.put(row.id(),List.copyOf(changes));
+                batch.add(row);batchBytes[0]+=size;
             });
+            if(!batch.isEmpty()) {
+                var definition=definitions.get(batch.getFirst().id().table());
+                scanBatch(reader,batch,definition,metadata.tables().get(definition.target()),source,profile.limits(),budget,matches,differences);
+            }
             source.verifyUnchanged();requireMetadata(metadataHash,inspector.inspect(target,profile,MetadataSide.TARGET),hashes);
             if(!references.equals(referenceReader.inspect(target,metadata.tables().keySet())))throw new IllegalArgumentException("Hedefe gelen referanslar önizleme sırasında değişti.");
             var resolved=new MatchResolver().resolveAll(matches);var rows=new LinkedHashMap<SourceRowId,RowPreview>();
             resolved.forEach((id,resolution)->rows.put(id,new RowPreview(resolution,differences.get(id))));
             return new Preview(source.sha256(),hashes.profile(profile),metadataHash,metadata,reader.scn(),rows,approvedTriggerHashes,references);
+        }
+    }
+    /** Grubun adaylarını toplam önizleme bütçesine alır ve her kaynak için kolon farklarını hesaplar. */
+    private void scanBatch(TargetSnapshotReader reader,List<RowEnvelope> batch,TableProfile definition,TableMetadata table,
+        VerifiedPackage source,TransferLimits limits,PreviewBudget budget,Map<SourceRowId,List<MatchCandidate>> matches,
+        Map<SourceRowId,List<ColumnDiff>> differences)throws SQLException,IOException {
+        var batchMatches=reader.matchBatch(definition,table,batch,source,limits);
+        for(var row:batch) {
+            var candidates=new ArrayList<MatchCandidate>();
+            for(var candidate:batchMatches.get(row.id()))candidates.add(budget.account(candidate));
+            matches.put(row.id(),candidates);var seen=new HashSet<TargetRowId>();var changes=new ArrayList<ColumnDiff>();
+            for(var candidate:candidates)if(seen.add(candidate.target()))for(var entry:candidate.preimage().entrySet()) {
+                boolean generated=definition.columns().stream().anyMatch(c->c.name().equals(entry.getKey())&&c.targetGenerated());
+                var incoming=generated?row.values().get(entry.getKey()):reader.normalize(row.values().get(entry.getKey()),table.columns().get(entry.getKey()));
+                ColumnDiff.between(candidate.target(),entry.getKey(),incoming,entry.getValue()).ifPresent(changes::add);
+            }
+            differences.put(row.id(),List.copyOf(changes));
         }
     }
     private void requireMetadata(String expected,MetadataSnapshot actual,PreviewHashes hashes)throws IOException {

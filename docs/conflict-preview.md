@@ -13,6 +13,8 @@ Bu belge şifreli paketin hedefteki kayıtlarla nasıl karşılaştırıldığı
 
 Hedef aday sorguları aynı SCN ile `AS OF SCN` kullanır. Önizleme satır kilidi tutmaz. Eski görüntü okunamazsa güncel veriye geçmez. Bu yol SELECT veya READ erişimine ek olarak ilgili nesnede FLASHBACK erişimi gerektirir. Nesne sahibi veya uygun sistem yetkisi olan hesap bu koşulu zaten sağlayabilir. Ürün yetki vermez ve FLASHBACK TABLE çalıştırmaz. SCN için DBMS_FLASHBACK erişimi de gereklidir. Ayrı düşük yetkili hesap kabulü henüz tamamlanmamıştır. Gereksinimin kaynağı [Oracle SELECT ön koşullarıdır](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html).
 
+Kaynak satırları aynı tablo için en fazla 64 kayıtlık gruplarda değerlendirilir. Grubun tipli JSON boyutu dört MiB sınırında tutulur. Tek satır bundan büyükse kendi `maxRowBytes` sınırıyla tek başına işlenir. Bu sınır Java nesnelerinin bellek tüketimini ölçmez. Bütün çakışma kuralları aynı NOT NULL NUMBER PK kolonlarını kullanıyorsa, toplam anahtar bind sayısı 1000'i geçmeyen grup tek hedef sorgusuyla okunur. Birleşik anahtar karşılaştırmasını Oracle yapar. PK, unique indeks ve iş anahtarı kanıtları raporda ayrı tutulur. Ek unique kolonları, metin anahtarları ve diğer biçimler kayıt bazındaki karşılaştırma yolunu kullanır.
+
 ## Eşleşme durumları
 
 | Durum | Anlamı | Karar akışına etkisi |
@@ -47,5 +49,7 @@ Genel rapor eşleşme durumu, neden, aday sayısı ve değişen kolon adlarını
 ## Test kapsamı
 
 `MatchResolverTest` yanlış iş eşleştirmesi, farklı hedefler, aynı hedefe yönelen kaynaklar ve tutarsız ön görüntüleri sınar. `TargetSnapshotReaderIT` gerçek Oracle üzerinde PK ve unique çakışması, kısmi NULL, NLS, CHAR, tek SCN, birleşik anahtar, tırnaklı adlar, bağımsız unique indeks ve bind değerini doğrular. `ConflictScannerIT` şifreli paket üzerinden maskeleme, LOB farkı, salt okunur sorgular, sequence tüketmeme, değişmiş hedef veya paket ve kaynakların örtük birleştirilmemesini sınar. Testler yalnız bu koşuma ait ODT_TEST_ nesnelerini kullanır.
+
+`ConflictBatchIT` sayısal birleşik anahtarları toplu okurken her adayın hedefini, ön görüntüsünü ve LOB özetini kontrol eder. Hedef verisi ilk aday sorgusundan önce başka bağlantıda değiştirilir. Bütün gruplar ilk SCN'deki değerleri döndürmelidir. Sorgu sayısı sınırı kayıt başına ayrı okumaya dönüşü yakalar. Hedef tipine sığmayan üretilen anahtar, geçersiz normal değer ve satır boyutu sınırı ayrıca sınanır.
 
 Temiz doğrulama komutu `./mvnw.cmd -B -Poracle-it clean verify` olur. Son koşum sonucu [ilerleme kaydında](implementation-progress.md) tutulur.

@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "workspace": "../operator-workspace",
+  "source": {
+    "host": "source.example.test",
+    "port": 1521,
+    "serviceName": "SOURCE_SERVICE",
+    "username": "TRANSFER_SOURCE",
+    "credentialRef": "source-password",
+    "transport": "TCP"
+  },
+  "target": {
+    "host": "target.example.test",
+    "port": 1521,
+    "serviceName": "TARGET_SERVICE",
+    "username": "TRANSFER_TARGET",
+    "credentialRef": "target-password",
+    "transport": "TCP"
+  },
+  "packageKeys": {
+    "path": "../keys/package.p12",
+    "passwordRef": "package-key-password",
+    "recipientId": "package-recipient",
+    "signingId": "package-signer"
+  },
+  "operatorKeys": {
+    "path": "../keys/operator.p12",
+    "passwordRef": "operator-key-password",
+    "recipientId": "operator-recipient",
+    "signingId": "operator-signer"
+  },
+  "secretEnvironment": {}
+}

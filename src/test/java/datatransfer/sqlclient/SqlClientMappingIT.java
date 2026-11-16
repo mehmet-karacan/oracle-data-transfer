@@ -82,8 +82,9 @@ class SqlClientMappingIT {
         prepare();var store=new KeyMappingStore(plan);var allocator=new KeyAllocator(new OracleSession(fixture.connection()),store);for(var id:plan.rows().keySet())allocator.allocate(id);
         var artifact=new SqlScriptRenderer(OracleTextRules.read(fixture.connection())).render(plan,store,source);var binding=RunBinding.from(UUID.randomUUID(),plan);var keys=new ArchiveTestKeys();var path=directory.resolve("mixed.odtj");
         try(var guard=LocalRunGuard.acquire(directory.resolve("claims"),binding);var journal=EncryptedRunJournal.create(path,binding,keys.recipient("recipient"),keys.signing("sender"))) {
-            var runner=new SqlClientRunner(SqlClientTestSupport.profile(),reference->SqlClientTestSupport.password(),directory,java.time.Duration.ofSeconds(30));
-            var result=runner.run(SqlClientTestSupport.client(kind),artifact,journal,guard);assertEquals(ApplyOutcome.COMMITTED,result.outcome(),result.failureCode());assertTrue(result.journalRecorded());
+            var profile=SqlClientTestSupport.profile();CredentialProvider credentials=reference->SqlClientTestSupport.password();var trace=new SqlClientTrace();
+            var runner=new SqlClientRunner(profile,credentials,directory,java.time.Duration.ofSeconds(30),trace.factory(client->SqlClientChannel.open(client,profile,credentials,directory,java.time.Duration.ofSeconds(30))));
+            var result=runner.run(SqlClientTestSupport.client(kind),artifact,journal,guard);assertEquals(ApplyOutcome.COMMITTED,result.outcome(),result.failureCode()+trace.summary());assertTrue(result.journalRecorded());
         }
         try(var query=fixture.connection().prepareStatement("SELECT g.ID,p.ID,p.NOTE,c.LINE_NO FROM "+q("_TG")+" g JOIN "+q("_TC")+" c ON c.P_ID=g.CP_P AND c.LINE_NO=g.CP_LINE JOIN "+q("_TP")+" p ON p.ID=c.P_ID ORDER BY g.ID");var rows=query.executeQuery()) {
             for(int index=0;index<3;index++){assertTrue(rows.next());assertEquals(10+index,rows.getInt(1));assertEquals(new int[]{90,91,100}[index],rows.getInt(2));assertEquals(List.of("keep","incoming","new").get(index),rows.getString(3));assertEquals(1,rows.getInt(4));}assertFalse(rows.next());

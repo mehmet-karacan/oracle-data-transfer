@@ -2,6 +2,7 @@ package datatransfer.oracle;
 
 /**
  * JDBC Thin oturumunu şifreleme zorunluluğu ve açık transaction davranışıyla açar.
+ * Özel TCPS güvenini yalnız o bağlantıya yükler. JVM güven ayarı değiştirilmez.
  * Date: 2026-11-14
  * @author Mehmet KARACAN
  */
@@ -11,6 +12,7 @@ public final class OracleConnector {
     public OracleConnector(CredentialProvider credentials) { this.credentials=java.util.Objects.requireNonNull(credentials); }
     /** Parolayı URL'ye yazmadan şifreli bağlantı açar. Hata mesajında sürücünün ham bağlantı metnini göstermez. */
     public OracleSession open(datatransfer.model.ConnectionProfile profile) throws java.sql.SQLException,java.io.IOException {
+        var tls=profile.tls()==null?null:OracleTlsContext.create(profile.tls(),credentials);
         char[] password=credentials.resolve(profile.credentialRef());
         if(password==null||password.length==0)throw new IllegalArgumentException("Oracle kimlik kaynağı boş parola döndürdü.");
         var properties=new java.util.Properties();
@@ -32,7 +34,10 @@ public final class OracleConnector {
                 properties.setProperty("oracle.net.ssl_server_dn_match","true");
             }
             String url="jdbc:oracle:thin:@"+protocol+"://"+profile.host()+":"+profile.port()+"/"+profile.serviceName();
-            connection=java.sql.DriverManager.getConnection(url,properties);
+            if(tls==null)connection=java.sql.DriverManager.getConnection(url,properties);
+            else {
+                var source=new oracle.jdbc.datasource.impl.OracleDataSource();source.setURL(url);source.setConnectionProperties(properties);source.setSSLContext(tls);connection=source.getConnection();
+            }
             connection.setAutoCommit(false);
             return new OracleSession(connection);
         } catch(java.sql.SQLException error){

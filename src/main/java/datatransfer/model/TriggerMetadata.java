@@ -3,7 +3,8 @@ package datatransfer.model;
 import java.util.*;
 
 /**
- * Trigger gövdesini rapora taşımadan inceleme kimliğini ve yazdığı bilinen kolonları saklar.
+ * Oracle Data Transfer trigger inceleme kimliğini ve yazdığı bilinen kolonları saklar.
+ * bodyHash gövdeyi, tam kaynak tanımını ve tablo bağını kapsar. Açık kod bu kayda eklenmez.
  * Date: 2026-11-14
  * @author Mehmet KARACAN
  */

@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * @author Mehmet KARACAN
  */
 class SqlClientIT {
+    private final SqlClientTrace trace=new SqlClientTrace();
     @TempDir Path directory;
     private OracleTestFixture fixture;
     private VerifiedPackage source;
@@ -42,7 +43,7 @@ class SqlClientIT {
         prepare();var binding=RunBinding.from(UUID.randomUUID(),plan);var path=directory.resolve("run.odtj");
         try(var guard=LocalRunGuard.acquire(directory.resolve("claims"),binding);var journal=EncryptedRunJournal.create(path,binding,keys.recipient("recipient"),keys.signing("sender"))) {
             var observed=new ObservedJournal(journal,null);var result=runner().run(SqlClientTestSupport.client(kind),artifact,observed,guard);
-            assertEquals(ApplyOutcome.COMMITTED,result.outcome(),result.failureCode());assertTrue(result.journalRecorded());assertTrue(observed.ready);
+            assertEquals(ApplyOutcome.COMMITTED,result.outcome(),result.failureCode()+trace.summary());assertTrue(result.journalRecorded());assertTrue(observed.ready);
             assertEquals(2,observed.fixed);assertEquals(2,observed.results);assertEquals(RunState.COMMITTED,journal.state());
         }
         try(var query=fixture.connection().prepareStatement("SELECT ID,CODE,NOTE,AUDIT_VALUE FROM "+q("_T")+" ORDER BY ID");var rows=query.executeQuery()) {
@@ -82,12 +83,12 @@ class SqlClientIT {
     void nativeFailuresNeverCommitOrAutomaticallyRetry(ClientExecutable.Kind kind,String fault)throws Exception {
         prepare();var binding=RunBinding.from(UUID.randomUUID(),plan);var path=directory.resolve("fault.odtj");var connection=new java.util.concurrent.atomic.AtomicReference<FaultConnection>();
         var profile=SqlClientTestSupport.profile();CredentialProvider credentials=reference->SqlClientTestSupport.password();
-        var runner=new SqlClientRunner(profile,credentials,directory,Duration.ofSeconds(30),client->{
+        var runner=new SqlClientRunner(profile,credentials,directory,Duration.ofSeconds(30),trace.factory(client->{
             var opened=new FaultConnection(SqlClientChannel.open(client,profile,credentials,directory,Duration.ofSeconds(30)),fault,q("_T"));connection.set(opened);return opened;
-        });
+        }));
         try(var guard=LocalRunGuard.acquire(directory.resolve("claims"),binding);var journal=EncryptedRunJournal.create(path,binding,keys.recipient("recipient"),keys.signing("sender"))) {
             var result=runner.run(SqlClientTestSupport.client(kind),artifact,journal,guard);
-            assertEquals(fault.equals("commit_reply")?ApplyOutcome.COMMIT_UNKNOWN:fault.equals("late_change")?ApplyOutcome.ROLLED_BACK:ApplyOutcome.ROLLBACK_UNKNOWN,result.outcome(),result.failureCode());
+            assertEquals(fault.equals("commit_reply")?ApplyOutcome.COMMIT_UNKNOWN:fault.equals("late_change")?ApplyOutcome.ROLLED_BACK:ApplyOutcome.ROLLBACK_UNKNOWN,result.outcome(),result.failureCode()+trace.summary());
         }
         var actual=connection.get();assertNotNull(actual);var recovered=new RunRecovery().load(path,keys);
         if(fault.equals("commit_reply")) {
@@ -160,7 +161,10 @@ class SqlClientIT {
         assertEquals(ReconciliationReport.Observation.OBSERVED_AFTER,new Reconciler().inspect(new OracleSession(fixture.connection()),recovered).observation());
     }
     private static java.util.stream.Stream<Arguments> faults(){return Arrays.stream(ClientExecutable.Kind.values()).flatMap(kind->java.util.stream.Stream.of("sql","sp2","marker","commit_reply","late_change").map(fault->Arguments.of(kind,fault)));}
-    private SqlClientRunner runner()throws Exception {return new SqlClientRunner(SqlClientTestSupport.profile(),reference->SqlClientTestSupport.password(),directory,Duration.ofSeconds(30));}
+    private SqlClientRunner runner()throws Exception {
+        var profile=SqlClientTestSupport.profile();CredentialProvider credentials=reference->SqlClientTestSupport.password();
+        return new SqlClientRunner(profile,credentials,directory,Duration.ofSeconds(30),trace.factory(client->SqlClientChannel.open(client,profile,credentials,directory,Duration.ofSeconds(30))));
+    }
     private void prepare()throws Exception {prepare(false);}
     private void prepare(boolean updateAudit)throws Exception {
         fixture=new OracleTestFixture();fixture.createSequence("_SQ");String fields="ID NUMBER PRIMARY KEY,CODE VARCHAR2(20 CHAR) NOT NULL UNIQUE,NOTE VARCHAR2(30 CHAR),AUDIT_VALUE NUMBER DEFAULT 7 NOT NULL";

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Oracle Data Transfer profil modülünün Java sürümünü ve derleme bağımlılıklarını sabitler.
+  Oracle Data Transfer derlemesini, test kapsamlarını ve taşınabilir paket bağımlılıklarını tanımlar.
   Author: Mehmet KARACAN
   Date: 2026-11-14
 -->
@@ -11,14 +11,17 @@
   <artifactId>oracle-data-transfer</artifactId>
   <version>0.1.0-SNAPSHOT</version>
   <name>Oracle Data Transfer</name>
-  <description>Oracle seçili veri aktarımı için sürümlü profil sözleşmesi</description>
+  <description>Oracle ortamları arasında şifreli ve ilişkileri koruyan seçili veri aktarımı</description>
   <properties>
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <odt.build.directory>${project.basedir}/target</odt.build.directory>
     <jackson.version>2.23.0</jackson.version>
     <junit.version>5.13.4</junit.version>
     <!-- Yerel SQL istemcisi gerektiren testler yalnız sqlclient-it profilinde çalışır. -->
     <sqlclient.test.exclude>**/SqlClient*IT.java</sqlclient.test.exclude>
+    <portable.test.exclude>**/Portable*IT.java</portable.test.exclude>
+    <volume.test.exclude>**/Volume*IT.java</volume.test.exclude>
   </properties>
   <dependencyManagement>
     <dependencies>
@@ -30,6 +33,7 @@
   </dependencyManagement>
   <dependencies>
     <dependency><groupId>com.oracle.database.jdbc</groupId><artifactId>ojdbc17</artifactId><version>23.26.4.0.0</version></dependency>
+    <dependency><groupId>com.oracle.database.security</groupId><artifactId>oraclepki</artifactId><version>23.26.4.0.0</version></dependency>
     <dependency><groupId>com.nimbusds</groupId><artifactId>nimbus-jose-jwt</artifactId><version>10.10</version></dependency>
     <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
     <dependency><groupId>com.networknt</groupId><artifactId>json-schema-validator</artifactId><version>1.5.9</version></dependency>
@@ -37,6 +41,7 @@
     <dependency><groupId>org.slf4j</groupId><artifactId>slf4j-nop</artifactId><version>2.0.17</version><scope>runtime</scope></dependency>
   </dependencies>
   <build>
+    <directory>${odt.build.directory}</directory>
     <plugins>
       <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.14.1</version></plugin>
       <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.5.4</version></plugin>
@@ -44,13 +49,51 @@
     </plugins>
   </build>
   <profiles>
+    <!-- Hacim kabulü ayrı JVM'de 512 MiB Java heap sınırıyla ve tek fork üzerinden çalışır. -->
+    <profile>
+      <id>volume-it</id>
+      <build><plugins><plugin>
+        <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId><version>3.5.4</version>
+        <configuration><includes><include>**/cli/Volume*IT.java</include></includes><argLine>-Xms64m -Xmx512m</argLine><forkCount>1</forkCount></configuration>
+        <executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
+      </plugin></plugins></build>
+    </profile>
+    <!-- Runtime kapsamındaki JAR ve SBOM yalnız yeni taşınabilir çıktı klasörüne yazılır. -->
+    <profile>
+      <id>portable-package</id>
+      <build><plugins>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId><artifactId>maven-dependency-plugin</artifactId><version>3.11.0</version>
+          <executions><execution><phase>prepare-package</phase><goals><goal>copy-dependencies</goal></goals>
+            <configuration><includeScope>runtime</includeScope><outputDirectory>${portable.output}/lib</outputDirectory></configuration>
+          </execution></executions>
+        </plugin>
+        <plugin>
+          <groupId>org.cyclonedx</groupId><artifactId>cyclonedx-maven-plugin</artifactId><version>2.9.1</version>
+          <executions><execution><phase>package</phase><goals><goal>makeAggregateBom</goal></goals></execution></executions>
+          <configuration><schemaVersion>1.6</schemaVersion><includeCompileScope>true</includeCompileScope><includeRuntimeScope>true</includeRuntimeScope>
+            <includeTestScope>false</includeTestScope><includeProvidedScope>false</includeProvidedScope><includeSystemScope>false</includeSystemScope>
+            <includeLicenseText>true</includeLicenseText><outputFormat>json</outputFormat><outputName>bom</outputName><outputDirectory>${portable.output}/metadata</outputDirectory><skipAttach>true</skipAttach>
+          </configuration>
+        </plugin>
+      </plugins></build>
+    </profile>
+    <!-- Ayrı süreç kabulü önceden oluşturulmuş taşınabilir dağıtımla çalışır. -->
+    <profile>
+      <id>portable-it</id>
+      <build><plugins><plugin>
+        <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId><version>3.5.4</version>
+        <configuration><includes><include>**/cli/Portable*IT.java</include></includes></configuration>
+        <executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
+      </plugin></plugins></build>
+    </profile>
     <!-- Yerel kimlik dosyasıyla yalnız kullanıcının izin verdiği Oracle testini etkinleştirir. -->
     <profile>
       <id>oracle-smoke</id>
       <build><plugins>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId><version>3.5.4</version>
-          <configuration><excludes><exclude>${sqlclient.test.exclude}</exclude></excludes></configuration>
+          <configuration><excludes><exclude>${sqlclient.test.exclude}</exclude><exclude>${portable.test.exclude}</exclude><exclude>${volume.test.exclude}</exclude></excludes></configuration>
           <executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
         </plugin>
       </plugins></build>
@@ -60,7 +103,7 @@
       <build><plugins>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId><version>3.5.4</version>
-          <configuration><excludes><exclude>${sqlclient.test.exclude}</exclude></excludes></configuration>
+          <configuration><excludes><exclude>${sqlclient.test.exclude}</exclude><exclude>${portable.test.exclude}</exclude><exclude>${volume.test.exclude}</exclude></excludes></configuration>
           <executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
         </plugin>
       </plugins></build>
@@ -71,7 +114,7 @@
       <build><plugins>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId><version>3.5.4</version>
-          <configuration><includes><include>**/sqlclient/*IT.java</include></includes></configuration>
+          <configuration><includes><include>**/sqlclient/*IT.java</include><include>**/cli/SqlClient*IT.java</include></includes></configuration>
           <executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
         </plugin>
       </plugins></build>

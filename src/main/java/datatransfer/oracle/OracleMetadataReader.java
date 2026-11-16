@@ -8,7 +8,9 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
 /**
- * Oracle sözlük görünümlerinden profilin tablo, kolon, anahtar ve ilişki bilgilerini okur.
+ * Oracle Data Transfer için sözlük görünümlerinden profilin tablo, kolon, anahtar ve ilişki bilgilerini okur.
+ * Trigger onayını gövde ve tam kaynak tanımına bağlar. Açık kod yalnız inceleme metodundan alınır.
+ * CHECK kurallarının tam LONG metnini ve durumunu sınırlı okuyup yalnız özetini metadata içinde tutar.
  * Date: 2026-11-14
  * @author Mehmet KARACAN
  */
@@ -74,7 +76,7 @@ public final class OracleMetadataReader {
         } catch (SQLException error) {
             if (error.getErrorCode()==942 || error.getErrorCode()==1031) policiesVisible = false; else throw error;
         }
-        return Optional.of(new TableMetadata(table,temporary,columns,constraints,indexes,triggers,selectable,policiesVisible,policies,privileges(session,table)));
+        return Optional.of(new TableMetadata(table,temporary,columns,constraints,indexes,triggers,selectable,policiesVisible,policies,privileges(session,table),checkConstraintsHash(session,table)));
     }
 
     private Map<String,ColumnMetadata> columns(OracleSession session, TableId table) throws SQLException {
@@ -116,6 +118,35 @@ public final class OracleMetadataReader {
         return result;
     }
 
+    /** CHECK koşulunu kesilen VARCHAR görünümü yerine tam LONG akışından alır. Metin ve NULL sınırlarını özete bağlar. */
+    private String checkConstraintsHash(OracleSession session,TableId table)throws SQLException {
+        final MessageDigest digest;
+        try{digest=MessageDigest.getInstance("SHA-256");}catch(java.security.NoSuchAlgorithmException failure){throw new IllegalStateException("SHA-256 bulunamadı.",failure);}
+        hashPart(digest,"ODT-CHECK-1");hashPart(digest,table.owner());hashPart(digest,table.name());int count=0;long characters=0;
+        String sql="SELECT CONSTRAINT_NAME,STATUS,VALIDATED,DEFERRABLE,DEFERRED,RELY,INVALID,BAD,GENERATED,VIEW_RELATED,SEARCH_CONDITION "
+            +"FROM ALL_CONSTRAINTS WHERE OWNER COLLATE BINARY=? AND TABLE_NAME COLLATE BINARY=? AND CONSTRAINT_TYPE='C' ORDER BY CONSTRAINT_NAME COLLATE BINARY";
+        try(var statement=prepare(session,sql,table.owner(),table.name())) {
+            statement.setFetchSize(1);
+            try(var rows=statement.executeQuery()) {
+                while(rows.next()) {
+                    if(++count>10000)throw new SQLException("CHECK metadata kayıt sınırı aşıldı.");
+                    // Oracle LONG son kolondur. İlerlemeye başlamadan önce bütün skaler alanlar alınır.
+                    for(int column=1;column<=10;column++)hashPart(digest,rows.getString(column));
+                    try(var input=rows.getCharacterStream(11)) {
+                        if(input==null)throw new SQLException("CHECK koşulu tam görünmüyor.");
+                        var condition=new StringBuilder();char[] buffer=new char[4096];int read;
+                        while((read=input.read(buffer))!=-1) {
+                            if(read==0||read>1_048_576-condition.length()||read>4_194_304-characters-condition.length())throw new SQLException("CHECK koşulu okuma sınırı aşıldı.");
+                            condition.append(buffer,0,read);
+                        }
+                        if(condition.isEmpty()||condition.toString().isBlank())throw new SQLException("CHECK koşulu tam görünmüyor.");
+                        characters+=condition.length();hashPart(digest,condition.toString());
+                    }catch(java.io.IOException failure){throw new SQLException("CHECK koşulu okunamadı.");}
+                }
+            }
+        }
+        hashPart(digest,Integer.toString(count));return HexFormat.of().formatHex(digest.digest());
+    }
     private List<String> constraintColumns(OracleSession session,String owner,String name) throws SQLException {
         var result=new ArrayList<String>();
         try(var statement=prepare(session,"SELECT COLUMN_NAME FROM ALL_CONS_COLUMNS WHERE OWNER=? AND CONSTRAINT_NAME=? ORDER BY POSITION",owner,name); var rows=statement.executeQuery()) {
@@ -148,13 +179,53 @@ public final class OracleMetadataReader {
                 try(var detail=prepare(session,"SELECT COLUMN_NAME FROM ALL_TRIGGER_COLS WHERE TRIGGER_OWNER=? AND TRIGGER_NAME=? AND COLUMN_USAGE LIKE '%OUT%'",owner,name); var values=detail.executeQuery()) {
                     while(values.next()) written.add(values.getString(1));
                 }
-                boolean visible=body!=null&&!body.isBlank();
+                String definition=triggerDefinition(session,owner,name);
+                boolean visible=body!=null&&!body.isBlank()&&definition!=null&&!definition.isBlank();
                 result.add(new TriggerMetadata(owner,name,type,event,"ENABLED".equals(status),visible,
-                    visible?sha256(owner+"\n"+name+"\n"+type+"\n"+event+"\n"+body):null,written));
+                    visible?sha256("ODT-TRIGGER-2",table.owner(),table.name(),owner,name,type,event,body,definition):null,written));
             }
         }
         return result;
     }
+
+    /** Açık inceleme için gövdeyi ve tam tanımı ayrı ayrı en fazla bir Mi karakterle okur. Eski metadata ile ilerlemez. */
+    public TriggerDefinition reviewTrigger(OracleSession session,TableId table,TriggerMetadata expected)throws SQLException,java.io.IOException {
+        if(!expected.bodyVisible())throw new IllegalArgumentException("Trigger gövdesi görünmüyor.");
+        String sql="SELECT TRIGGER_TYPE,TRIGGERING_EVENT,STATUS,TRIGGER_BODY FROM ALL_TRIGGERS WHERE OWNER=? AND TRIGGER_NAME=? AND TABLE_OWNER=? AND TABLE_NAME=?";
+        try(var statement=prepare(session,sql,expected.owner(),expected.name(),table.owner(),table.name());var rows=statement.executeQuery()) {
+            if(!rows.next())throw new java.io.IOException("Trigger bulunamadı.");
+            String type=rows.getString(1),event=rows.getString(2),status=rows.getString(3);var text=new StringBuilder();
+            try(var reader=rows.getCharacterStream(4)) {
+                if(reader==null)throw new java.io.IOException("Trigger gövdesi görünmüyor.");
+                char[] buffer=new char[4096];int count;
+                while((count=reader.read(buffer))!=-1){if(text.length()+count>1_048_576)throw new java.io.IOException("Trigger inceleme sınırı aşıldı.");text.append(buffer,0,count);}
+            }
+            String body=text.toString(),definition=triggerDefinition(session,expected.owner(),expected.name());
+            if(rows.next()||!expected.type().equals(type)||!expected.event().equals(event)||expected.enabled()!=status.equals("ENABLED")
+                    ||definition==null||!Objects.equals(expected.bodyHash(),sha256("ODT-TRIGGER-2",table.owner(),table.name(),expected.owner(),expected.name(),type,event,body,definition)))
+                throw new java.io.IOException("Trigger inceleme sırasında değişti.");
+            return new TriggerDefinition(body,definition);
+        }
+    }
+
+    private String triggerDefinition(OracleSession session,String owner,String name)throws SQLException {
+        var text=new StringBuilder();int nextLine=1;
+        try(var statement=prepare(session,"SELECT LINE,TEXT FROM ALL_SOURCE WHERE OWNER=? AND NAME=? AND TYPE='TRIGGER' ORDER BY LINE",owner,name);var rows=statement.executeQuery()) {
+            while(rows.next()) {
+                if(rows.getInt(1)!=nextLine++)throw new SQLException("Trigger tanım satırları eksik veya belirsiz.");
+                String line=rows.getString(2);
+                if(line!=null){if(text.length()+line.length()>1_048_576)throw new SQLException("Trigger tanımı inceleme sınırını aşıyor.");text.append(line);}
+            }
+        }
+        return nextLine==1?null:text.toString();
+    }
+
+    /**
+     * Açık incelemede gövde ile koşul ve sıralama dahil tam trigger kaynak tanımını birlikte gösterir.
+     * Date: 2026-11-14
+     * @author Mehmet KARACAN
+     */
+    public record TriggerDefinition(String body,String definition){}
 
     private Set<String> privileges(OracleSession session,TableId table) throws SQLException {
         if(table.owner().equals(session.connection().getMetaData().getUserName())) return Set.of("SELECT","INSERT","UPDATE","DELETE","REFERENCES");
@@ -204,5 +275,16 @@ public final class OracleMetadataReader {
     }
     private Integer integer(ResultSet rows,String column)throws SQLException {int value=rows.getInt(column);return rows.wasNull()?null:value;}
     private String quote(String identifier){return OracleIdentifier.quote(identifier);}
-    private String sha256(String text){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));}catch(java.security.NoSuchAlgorithmException error){throw new IllegalStateException(error);}}
+    private String sha256(String...parts){
+        try {
+            var digest=MessageDigest.getInstance("SHA-256");
+            for(String part:parts)hashPart(digest,part);
+            return HexFormat.of().formatHex(digest.digest());
+        }catch(java.security.NoSuchAlgorithmException error){throw new IllegalStateException(error);}
+    }
+    /** NULL ile boş metni ayırır. Her alanın UTF-8 bayt uzunluğu farklı alanların birleşmesini engeller. */
+    private void hashPart(MessageDigest digest,String part) {
+        if(part==null){digest.update(java.nio.ByteBuffer.allocate(4).putInt(-1).array());return;}
+        byte[] bytes=part.getBytes(StandardCharsets.UTF_8);digest.update(java.nio.ByteBuffer.allocate(4).putInt(bytes.length).array());digest.update(bytes);
+    }
 }

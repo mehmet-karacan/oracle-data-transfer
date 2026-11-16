@@ -3,7 +3,7 @@
 Author: Mehmet KARACAN
 Date: 2026-11-14
 
-Oracle Data Transfer seçim modülü, profil filtrelerinden başlayan kayıtları ve açık ilişki yollarını aynı kaynak SCN üzerinden toplar. Sonuçta kayıt kimlikleri, ilişki dolaşımı için gerekli kolonlar ve yol sayımları tutulur. Payload ve LOB kodlama ayrı geliştirme maddesidir.
+Oracle Data Transfer seçim modülü, profil filtrelerinden başlayan kayıtları ve açık ilişki yollarını aynı kaynak SCN üzerinden toplar. Sonuçta kayıt kimlikleri, ilişki dolaşımı için gerekli kolonlar ve yol sayımları tutulur. PayloadEncoder bu seçimin dahil edilen kolonlarını ve LOB içeriğini aynı SCN üzerinden okur.
 
 ## Kullanım
 
@@ -22,6 +22,8 @@ try (var selection = new SelectionPlanner().select(sourceSession, profile, metad
 
 Metadata SOURCE tarafına ait olmalıdır. Statik profil ve canlı capability hataları seçimi durdurur. Seçim başında ve sonunda oturum kimliği ve tablo metadata bilgisi yeniden karşılaştırılır. Kaynak oturumu çağıran kod yönetir. SelectionResult kapatılması paylaşılan JDBC bağlantısını kapatmaz.
 
+`readRow` tek kayıt erişimi için korunur. Ürün dışa aktarımı `readRows` ile aynı tablonun anahtarlarını gruplar. Bir grup en fazla 128 kayıt ve 1000 anahtar bind değeri içerir. Birleşik anahtarda grup büyüklüğü bind sınırına göre azaltılır. Grup kolonları anahtarın bütün kolonlarını içermelidir. Sorgudan dönen gerçek anahtarlar seçili kapsamla karşılaştırılır. Beklenmeyen, yinelenen veya eksik kayıt bütün okumayı geçersiz kılar. SQL dönüş sırası seçili anahtarların gönderim sırasıyla aynı olmak zorunda değildir.
+
 ## Kapsam ve tekilleştirme
 
 Her root kendi filtrelerini ve relationPaths listesini taşır. Örneğin `order-customer` ile müşteriye gitmek, `customer-orders` ilişkisi profilde tanımlı olsa bile bu ilişkiyi yürütmez. İkinci başlangıcın yolları ilk başlangıcın ulaştığı kayıtlara kendiliğinden uygulanmaz.
@@ -38,9 +40,9 @@ SCN bir kez `DBMS_FLASHBACK.GET_SYSTEM_CHANGE_NUMBER` ile alınır. Bütün seç
 
 Flashback yetkisi veya UNDO geçmişi yetersizse ya da nesne değişimi eski görüntüyü geçersiz kılmışsa okuma durur. Güncel veriye dönüş veya yeni SCN ile otomatik devam yoktur. Payload okuma hatası SelectionResult nesnesini geçersiz kılar. Callback'in daha önce aldığı kısmi içerik paket olarak yayımlanmamalıdır.
 
-Toplam tekil kayıt sayısı profile.limits.maxRows ile sınırlıdır. Bellekte tutulan anahtar ve dolaşım projeksiyonlarının JSON boyutu satır ve toplam bayt sınırlarından geçirilir. `retainedBytes` bu projeksiyonların hesabıdır, JVM bellek ölçümü veya tam payload boyutu değildir. LOB ve tam payload boyut kontrolleri kodlayıcı aşamasında ayrıca uygulanacaktır.
+Toplam tekil kayıt sayısı profile.limits.maxRows ile sınırlıdır. Bellekte tutulan anahtar ve dolaşım projeksiyonlarının JSON boyutu satır ve toplam bayt sınırlarından geçirilir. `retainedBytes` bu projeksiyonların hesabıdır, JVM bellek ölçümü veya tam payload boyutu değildir. LOB ve tam payload boyut kontrolleri kodlayıcı aşamasında ayrıca uygulanır.
 
-Mevcut dolaşım her farklı ilişki tuple'ını ayrı bind sorgusuyla okur. Sorgu zaman aşımı 30 saniyedir. 100.000 kayıt ürün üst sınırıdır, ölçülmüş performans garantisi değildir. Yüksek hacimli kabul ölçümü son ürün maddesinde yapılacaktır.
+Mevcut ilişki dolaşımı her farklı ilişki tuple'ını ayrı bind sorgusuyla okur. Payload okuması ise anahtar gruplarını kullanır. Sorgu zaman aşımı 30 saniyedir. 100.000 kayıt ürün üst sınırıdır. Bir ortamda ölçülen dışa aktarma süresi bütün veri şekilleri veya hedef yükleme için performans garantisi değildir. Güncel sonuçlar [hacim kabulü rehberinde](operations/volume-acceptance.md) ve ilerleme kaydında izlenir.
 
 Kaynak hesabı ilgili tablolarda SELECT ve gereken FLASHBACK erişimine, SCN almak için DBMS_FLASHBACK kullanım iznine sahip olmalıdır. Ürün CREATE, ALTER veya DROP çalıştırmaz. Test fixture hazırlığı yeni nesneler oluşturur. Yeni fixture tablosunun flashback sorgusuna hazır olması seçim SCN'si alınmadan önce sınırlı süre beklenir.
 

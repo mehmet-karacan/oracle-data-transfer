@@ -14,6 +14,8 @@ import java.time.OffsetDateTime;
  * @author Mehmet KARACAN
  */
 public final class OracleSnapshotReader implements AutoCloseable {
+    public static final int MAX_KEY_BATCH=128;
+    public static final int MAX_KEY_BINDS=1000;
     private final OracleSession session;
     private final long scn;
     private boolean closed;
@@ -51,9 +53,29 @@ public final class OracleSnapshotReader implements AutoCloseable {
         var parameters=new ArrayList<OracleValue>();
         var predicates=new ArrayList<String>();
         for(var filter:filters)predicates.add(predicate(table,filter,parameters));
+        return execute(table,columns,String.join(" AND ",predicates),parameters,maxRows,consumer);
+    }
+    /** En fazla 128 anahtarı ve 1000 anahtar bind değerini aynı SCN sorgusunda okur. Anahtar başına ayrı sorgu açmaz. */
+    public long readKeys(TableMetadata table,List<String> columns,List<KeyTuple> keys,RowConsumer consumer)throws SQLException {
+        if(closed)throw new IllegalStateException("Seçim okuyucusu kapalı.");
+        Objects.requireNonNull(consumer);
+        if(table==null||columns==null||columns.isEmpty()||columns.size()!=new HashSet<>(columns).size()
+            ||!table.columns().keySet().containsAll(columns)||keys==null||keys.isEmpty()||keys.size()>MAX_KEY_BATCH
+            ||keys.stream().anyMatch(Objects::isNull)||keys.size()!=new HashSet<>(keys).size())throw new IllegalArgumentException("Anahtar okuma kapsamı geçersiz.");
+        var names=keys.getFirst().columns();
+        if((long)names.size()*keys.size()>MAX_KEY_BINDS||keys.stream().anyMatch(key->!key.columns().equals(names)))throw new IllegalArgumentException("Anahtar grubu şekli veya bind sınırı geçersiz.");
+        var parameters=new ArrayList<OracleValue>();var alternatives=new ArrayList<String>();
+        for(var key:keys) {
+            var predicates=new ArrayList<String>();
+            for(int index=0;index<names.size();index++)predicates.add(predicate(table,new FilterPredicate(names.get(index),FilterOperator.EQ,List.of(key.values().get(index))),parameters));
+            alternatives.add("("+String.join(" AND ",predicates)+")");
+        }
+        return execute(table,columns,String.join(" OR ",alternatives),parameters,keys.size(),consumer);
+    }
+    private long execute(TableMetadata table,List<String> columns,String predicate,List<OracleValue> parameters,long maxRows,RowConsumer consumer)throws SQLException {
         String sql="SELECT "+String.join(",",columns.stream().map(OracleIdentifier::quote).toList())
             +" FROM "+OracleIdentifier.quote(table.table().owner())+"."+OracleIdentifier.quote(table.table().name())
-            +" AS OF SCN ? WHERE "+String.join(" AND ",predicates);
+            +" AS OF SCN ? WHERE "+predicate;
         try(var statement=session.connection().prepareStatement(sql)) {
             statement.setQueryTimeout(30);statement.setFetchSize(128);statement.setLong(1,scn);
             for(int i=0;i<parameters.size();i++)bind(statement,i+2,parameters.get(i));

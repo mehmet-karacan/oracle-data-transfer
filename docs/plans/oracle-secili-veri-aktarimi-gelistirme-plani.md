@@ -118,11 +118,11 @@ Arayüzlerde kullanılan yardımcı tiplerin sahipliği de aşağıdaki şekilde
 
 **Interfaces:** `ProfileValidator.validate(Profile profile): ValidationResult`. ValidationResult, hata kodu ve alan yolunu içerir. Ortak tiplerin kesin alanları bu görevde derlenebilir sözleşmeye dönüşür.
 
-- [ ] Java 21, hedef Oracle 19c ve seçilen JDBC sürümü için uyumluluk kaydı hazırla. Maven, runtime ve kütüphane sürümlerini sabitle. Runtime dağıtım lisanslarını kaydet.
+- [x] Java 21, hedef Oracle 19c ve seçilen JDBC sürümü için uyumluluk kaydı hazırla. Maven, runtime ve kütüphane sürümlerini sabitle. Runtime dağıtım lisanslarını kaydet.
 - [ ] `rejectsRawSql`, `rejectsMissingStableKey`, `rejectsNullableUniqueIdentity`, `rejectsMaskedOrExcludedKey`, `rejectsUnknownProfileVersion`, `enforcesDefaultLimits` testlerini yaz ve uygulama eksikliği nedeniyle başarısız olduğunu doğrula.
-- [ ] Model tiplerini ve validator'ı uygula. İzinli filtre AST'sini, tipli anahtar eşitliğini ve sürüm reddini tanımla.
-- [ ] `./mvnw.cmd -Dtest=ProfileValidatorTest test` çalıştır. Bütün testler geçmeli, 100.000 kayıt ve 1 GiB limitleri sözleşmede görünmeli.
-- [ ] DOC-STD-001 açıklamalarını kontrol et ve yalnız bu görevin değişikliklerini commit et.
+- [x] Model tiplerini ve validator'ı uygula. İzinli filtre AST'sini, tipli anahtar eşitliğini ve sürüm reddini tanımla.
+- [x] `./mvnw.cmd -Dtest=ProfileValidatorTest test` çalıştır. Bütün testler geçmeli, 100.000 kayıt ve 1 GiB limitleri sözleşmede görünmeli.
+- [x] DOC-STD-001 açıklamalarını kontrol et ve yalnız bu görevin değişikliklerini commit et.
 
 ### Görev 2: Oracle yetenek ve metadata keşfi
 
@@ -132,9 +132,9 @@ Arayüzlerde kullanılan yardımcı tiplerin sahipliği de aşağıdaki şekilde
 
 - [ ] Yetkisiz tablo, birleşik FK sırası, unique referansı, quoted identifier, identity, PK değiştiren trigger, görünmeyen metadata ve desteklenmeyen tip senaryolarını fixture'a ekle.
 - [ ] `discoversCompositeForeignKey`, `rejectsUnknownTriggerPolicy`, `rejectsUnsupportedType`, `doesNotRequireCreatePrivileges` testlerini yaz. Ürün hesabına CREATE yetkisi verme.
-- [ ] Metadata okuyucuyu ve target identity doğrulamasını uygula. Parolayı gizli giriş veya mevcut credential store üzerinden al. Sertifika doğrulamasını kapatan bağlantı seçeneği ekleme.
-- [ ] `./mvnw.cmd -Poracle-it -Dit.test=OracleMetadataIT verify` çalıştır. Gerçek Oracle bağlantısı yoksa test skip sonucu kabul kanıtı sayılmamalı.
-- [ ] Sürüm ve yetki matrisiyle birlikte commit et.
+- [x] Metadata okuyucuyu ve target identity doğrulamasını uygula. Parolayı gizli giriş veya mevcut credential store üzerinden al. Sertifika doğrulamasını kapatan bağlantı seçeneği ekleme.
+- [x] `./mvnw.cmd -Poracle-it -Dit.test=OracleMetadataIT verify` çalıştır. Gerçek Oracle bağlantısı yoksa test skip sonucu kabul kanıtı sayılmamalı.
+- [x] Sürüm ve yetki matrisiyle birlikte commit et.
 
 ### Görev 3: Tutarlı kayıt seçimi ve veri kodlama
 
@@ -142,11 +142,11 @@ Arayüzlerde kullanılan yardımcı tiplerin sahipliği de aşağıdaki şekilde
 
 **Interfaces:** `SelectionPlanner.select(OracleSession source, Profile profile, MetadataSnapshot metadata): SelectionResult`. `OracleValueCodec.encode(OracleValue value): EncodedValue`. `OracleValueCodec.decode(EncodedValue value, ColumnMetadata target): BindValue`.
 
-- [ ] İki sipariş, aynı müşterinin üçüncü siparişi ve ortak ürün içeren fixture oluştur. Sadece seçilmiş siparişlerin gelmesini test et.
+- [x] İki sipariş, aynı müşterinin üçüncü siparişi ve ortak ürün içeren fixture oluştur. Sadece seçilmiş siparişlerin gelmesini test et.
 - [ ] `keepsPathScopedTraversal`, `deduplicatesSharedParent`, `usesOneScn`, `failsWhenUndoUnavailable`, `roundTripsSupportedOracleTypes`, `distinguishesNullAndEmptyLob` testlerini yaz ve başarısızlığı doğrula.
-- [ ] Anahtar bazlı dolaşımı, aynı SCN okumasını, açık limitleri ve tipli NDJSON kodlamasını uygula. LOB içeriğini parça referanslarıyla taşı. Anahtar olmayan alanları seçimden sonra paketlemeden önce maskele. `previewUsesMaskedPayload` testiyle sonraki karşılaştırmanın aynı değeri kullandığını doğrula.
-- [ ] `./mvnw.cmd -Poracle-it "-Dit.test=SelectionIT,OracleValueCodecIT" verify` çalıştır. Hassas sayı, Türkçe metin, timestamp hassasiyeti ve 64 MiB LOB sınırı kontrol edilmeli.
-- [ ] Desteklenen tip tablosunu güncelle ve commit et.
+- [x] Anahtar bazlı dolaşımı, aynı SCN okumasını, açık limitleri ve tipli NDJSON kodlamasını uygula. LOB içeriğini parça referanslarıyla taşı. Anahtar olmayan alanları seçimden sonra paketlemeden önce maskele. `previewUsesMaskedPayload` testiyle sonraki karşılaştırmanın aynı değeri kullandığını doğrula.
+- [x] `./mvnw.cmd -Poracle-it "-Dit.test=SelectionIT,OracleValueCodecIT" verify` çalıştır. Hassas sayı, Türkçe metin, timestamp hassasiyeti ve 64 MiB LOB sınırı kontrol edilmeli.
+- [x] Desteklenen tip tablosunu güncelle ve commit et.
 
 ### Görev 4: Şifreli paket ve güvenilir anahtar seçimi
 
@@ -154,11 +154,11 @@ Arayüzlerde kullanılan yardımcı tiplerin sahipliği de aşağıdaki şekilde
 
 **Interfaces:** `PackageWriter.write(SelectionResult selection, RecipientKey recipient, SigningKey sender, Path output): PackageDescriptor`. `PackageVerifier.verify(Path archive, KeyProvider keys): VerifiedPackage`. Yerel journal aynı KeyProvider üzerinden ayrı operatör anahtarını kullanır.
 
-- [ ] `rejectsWrongRecipient`, `rejectsUnknownSigner`, `rejectsAlgorithmSubstitution`, `rejectsMissingDuplicateAndMixedChunks`, `rejectsPathTraversal`, `boundsDecompression`, `changesKeyForEveryChunk` testlerini yaz.
-- [ ] İzinli JWE/JWS algoritmaları, 4 MiB açılmış parça sınırı, 8 MiB manifest sınırı, 8.192 kapsayıcı giriş sınırı, şifreli manifest ve güvenilir anahtar kayıtlarını uygula. Özel kriptografi ilkeli yazma.
-- [ ] İmza ve bütünlük doğrulaması tamamlanmadan VerifiedPackage üretilemediğini test et. Paket değişirse sonradan okunan parçayı da reddet.
-- [ ] `./mvnw.cmd -Dtest=PackageSecurityTest test` çalıştır. Her bozuk paket senaryosunda hedef DML çağrısı sayısı sıfır olmalı.
-- [ ] Anahtar kaybı, rotasyon ve eski paket açma senaryolarını belgeleyip commit et.
+- [x] `rejectsWrongRecipient`, `rejectsUnknownSigner`, `rejectsAlgorithmSubstitution`, `rejectsMissingDuplicateAndMixedChunks`, `rejectsPathTraversal`, `boundsDecompression`, `changesKeyForEveryChunk` testlerini yaz.
+- [x] İzinli JWE/JWS algoritmaları, 4 MiB açılmış parça sınırı, 8 MiB manifest sınırı, 8.192 kapsayıcı giriş sınırı, şifreli manifest ve güvenilir anahtar kayıtlarını uygula. Özel kriptografi ilkeli yazma.
+- [x] İmza ve bütünlük doğrulaması tamamlanmadan VerifiedPackage üretilemediğini test et. Paket değişirse sonradan okunan parçayı da reddet.
+- [x] `./mvnw.cmd -Dtest=PackageSecurityTest test` çalıştır. Her bozuk paket senaryosunda hedef DML çağrısı sayısı sıfır olmalı.
+- [x] Anahtar kaybı, rotasyon ve eski paket açma senaryolarını belgeleyip commit et.
 
 ### Görev 5: Hedef karşılaştırma ve çakışma raporu
 
@@ -166,11 +166,11 @@ Arayüzlerde kullanılan yardımcı tiplerin sahipliği de aşağıdaki şekilde
 
 **Interfaces:** `ConflictScanner.preview(OracleSession target, VerifiedPackage source, Profile profile, MetadataSnapshot metadata): Preview`. `MatchResolver.resolve(SourceRowId source, List<MatchCandidate> candidates): MatchResolution`.
 
-- [ ] `samePkDifferentBusinessRecordIsNotReusable`, `uniqueKeysPointToDifferentRows`, `twoSourceRowsCannotMergeImplicitly`, `newIdDoesNotHideUniqueCollision`, `databaseComparisonRulesAreUsed` testlerini yaz.
-- [ ] Oracle üzerinde PK, unique ve izinli iş anahtarı aday sorgularını uygula. Hedef tipine dönüşümden sonra çakışmaları değerlendir.
-- [ ] Ön görüntü, hedef kimliği ve metadata özetini Preview'a bağla. Genel raporda hassas değerleri maskele, yetkili ayrıntıyı oturumla sınırla.
-- [ ] `./mvnw.cmd -Poracle-it -Dit.test=ConflictScannerIT verify` çalıştır. Ön kontrol sırasında iş DML'i ve sequence NEXTVAL çağrısı olmamalı.
-- [ ] Çakışma durumları ve örnek raporu belgeleyip commit et.
+- [x] `samePkDifferentBusinessRecordIsNotReusable`, `uniqueKeysPointToDifferentRows`, `twoSourceRowsCannotMergeImplicitly`, `newIdDoesNotHideUniqueCollision`, `databaseComparisonRulesAreUsed` testlerini yaz.
+- [x] Oracle üzerinde PK, unique ve izinli iş anahtarı aday sorgularını uygula. Hedef tipine dönüşümden sonra çakışmaları değerlendir.
+- [x] Ön görüntü, hedef kimliği ve metadata özetini Preview'a bağla. Genel raporda hassas değerleri maskele, yetkili ayrıntıyı oturumla sınırla.
+- [x] `./mvnw.cmd -Poracle-it -Dit.test=ConflictScannerIT verify` çalıştır. Ön kontrol sırasında iş DML'i ve sequence NEXTVAL çağrısı olmamalı.
+- [x] Çakışma durumları ve örnek raporu belgeleyip commit et.
 
 ### Görev 6: Kararlar ve bağımlılık etkisi
 
@@ -246,11 +246,13 @@ Uygulama kararı: RecoverableRun ön/son görüntülerde kolon başına tipli ö
 
 **Interfaces:** CLI alt komutları inspect, export, verify, preview, decide, apply, render-sql, reconcile, report ve cleanup olur. Her komut ilgili servis sözleşmesini çağırır. `WorkspaceCleanup.plan(List<RunId> selectedRuns): CleanupPlan` yalnız terminal çalışmalar için silinecek yolları döndürür. `WorkspaceCleanup.execute(CleanupPlan plan): CleanupResult` çalışma klasörü sınırı ve seçim kontrolüyle siler. Başarı kodu 0, doğrulama engeli 2, uygulama hatası 3 ve belirsiz sonuç 4 olarak ayrılır.
 
-- [ ] Baştan sona seçili sipariş senaryosunu kur. Her çakışma kararı, yanlış hedef, bozuk paket, kesinti ve yerel journal kaybını senaryoya ekle.
+- [x] Baştan sona seçili sipariş senaryosunu kur. Her çakışma kararı, yanlış hedef, bozuk paket, kesinti ve yerel journal kaybını senaryoya ekle.
 - [ ] `requiresConcretePlanBeforeApply`, `noSensitiveValuesInLogs`, `runsWithoutInstalledJava`, `runsWithNoCreatePrivileges`, `obeysMemoryAndInputLimits`, `cleanupNeverDeletesUnresolvedRunsOrKeys` testlerini yaz.
-- [ ] Maskeli rapor, açık karar seçimi ve hedef özeti sun. Çözülmemiş sorun varken apply komutunu engelle. Runtime dahil taşınabilir dağıtım üret.
-- [ ] `./mvnw.cmd verify`, `./mvnw.cmd -Poracle-it verify` ve `./mvnw.cmd -Psqlclient-it verify` çalıştır. Destek matrisindeki gerçek sürüm ve koşum sonuçlarını kaydet. Şifreleme ve karar motoruna bağımsız kod incelemesi yaptır.
+- [x] Maskeli rapor, açık karar seçimi ve hedef özeti sun. Çözülmemiş sorun varken apply komutunu engelle. Runtime dahil taşınabilir dağıtım üret.
+- [x] `./mvnw.cmd verify`, `./mvnw.cmd -Poracle-it verify` ve `./mvnw.cmd -Psqlclient-it verify` çalıştır. Destek matrisindeki gerçek sürüm ve koşum sonuçlarını kaydet. Şifreleme ve karar motoruna bağımsız kod incelemesi yaptır.
 - [ ] Tasarımdaki 12 kabul koşulunu kanıta bağla. Dağıtım hash'i, bağımlılık listesi, operatör ve kurtarma rehberleriyle sürüm adayı oluştur. Geliştirme tamamlandı beyanı yalnız bu koşumlar sonrası yapılır.
+
+Uygulama durumu: Operatör komutları, gerçek konsolda açık karar ve runtime içeren geliştirme dağıtımı uygulandı. 2026-11-16 tarihinde dördüncü pakette on beş ayrı süreç ve ardından iki fiziksel kesinti senaryosu geçti. Son test günlük kaybında korunan claim ile tekrar engelini de doğruladı. Bu geliştirme artifact'ı sürüm adayı değildir. Düşük yetkili hesap, gerçek TCPS, hacim ve son kaynaklardan artifact kabulü açık kalır. Ayrıntılı kanıt [ilerleme kaydında](../implementation-progress.md) ve [kabul tablosundadır](../operations/acceptance-status.md).
 
 ## 4. Bağımlılıklar ve teslim dilimleri
 
@@ -274,3 +276,7 @@ Plan yazılırken birim testi veya veritabanı testi çalıştırılmamıştır.
 Bağımsız tasarım incelemesindeki nullable unique anahtar, anahtar maskelemesi, READY_TO_COMMIT çökme penceresi, LOB ile RETURNING, SQL*Plus SP2 hatası ve çözülmemiş journal temizliği bulguları tasarıma ve ilgili görev testlerine işlenmiştir. Belge bağlantıları, 11 görev ve 55 kontrol adımı yapısal olarak kontrol edilmiştir. Bu kontrol gerçek uygulama kabulünün yerine geçmez.
 
 Uygulamaya geçişte önce gerçek Oracle/RU ve istemci sürümleri, örnek tablo DDL'leri, ID üretimi, trigger politikaları, izinli iş anahtarları ve operatör erişim koşulları alınır. Tasarım önerileri onaylandıktan sonra seçilen depoda görev sırasıyla geliştirme yapılır. Bu planın teslimi kaynak kod geliştirme, ortam kurulumu veya veri taşıma yetkisi olarak yorumlanmaz.
+
+## 6. 2026-11-16 kanıt denetimi
+
+İlk beş görevde güncellenmemiş kontrol kutuları mevcut kaynak, test koşumları ve commitler üzerinden gözden geçirildi. Toplam 55 kontrolün 49'u doğrulandı. 1.2 ve 3.2 için ilk başarısız test koşumunun kaydı bu denetimde bulunmadı. 2.1 ve 2.2 gerçek erişim reddi ve ayrı CREATE yetkisiz hesap kanıtı açısından kısmi kalır. 11.2 ile 11.5 son kabul kapıları açıktır. Bütün eşlemeler ve sınırlar [kanıt denetimindedir](../operations/implementation-audit.md). İşlevin mevcut olması geçmişte tutulmayan çalışma kaydının yerine geçmez.
